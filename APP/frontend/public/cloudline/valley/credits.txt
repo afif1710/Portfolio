@@ -1,0 +1,27 @@
+Alpine environment and material credits
+
+The departure artwork and alpine dusk panorama were generated for this portfolio.
+
+Aerial Rocks 01 diffuse and normal scans by Rob Tuytel, Poly Haven. CC0.
+https://polyhaven.com/a/aerial_rocks_01
+
+Departure apron surfacing uses the Asphalt 04 diffuse scan from Poly Haven (CC0), resized and compressed.
+https://polyhaven.com/a/asphalt_04
+
+Fir Tree 01. The fir needle texture is adapted from the CC0 twig atlas from Poly Haven.
+https://polyhaven.com/a/fir_tree_01
+https://polyhaven.com/license
+
+Elevation surrounding the fictional reservoir is adapted from the Mont Blanc massif in the Mapzen Terrain Tiles collection. The relief is rotated, rescaled, carved and colorized for the flight district.
+Europe terrain data produced using Copernicus data and information funded by the European Union — EU-DEM layers. Global SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+Water, station architecture, vehicles, scenery and animated crews were authored for this portfolio.
+
+Surface imagery: EOxCloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017).
+https://cloudless.eox.at/ · https://creativecommons.org/licenses/by/4.0/
+The 2016 mosaic is cropped, rotated, resampled, compressed and blended with scans for the fictional valley.
+
+Rock Face 02 geometry and surface scans are adapted from Poly Haven (CC0). The mesh is decimated and instanced across exposed terrain.
+https://polyhaven.com/a/rock_face_02
