@@ -1,0 +1,233 @@
+import React, { Suspense, useEffect, useRef } from 'react';
+import * as T from 'three';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useTexture } from '@react-three/drei/core/Texture';
+import { createTrees } from './trees';
+import { createBotany } from './botany';
+import { createCraft } from './craft';
+import { createCollision } from './collision';
+import { makeGrounds, surfaceFiles, surfaceMaterials } from './grounds';
+import { makeStructures } from './structures';
+import { clamp, height, layout } from './layout';
+import { damp, instrument, step } from './motion';
+
+const files = surfaceFiles.map((name) => '/garden/grounds/' + name + '.webp');
+function closestLabel(labels, s, camera, vec) {
+  let best = Infinity,
+    plant;
+  camera.updateMatrixWorld();
+  for (const item of labels) {
+    const dx = s.x - item.x,
+      dz = s.z - item.z,
+      d = dx * dx + dz * dz;
+    if (d > 67 || d < 0.36) continue;
+    vec.set(item.x, item.y, item.z).project(camera);
+    if (vec.z > 1 || vec.z < 0 || Math.abs(vec.x) > 0.7 || vec.y < -0.42 || vec.y > 0.57) continue;
+    const cost = d * 0.038 + vec.x * vec.x + vec.y * vec.y;
+    if (cost < best) {
+      plant = { name: item.name, x: 50 + vec.x * 50, y: 50 - vec.y * 50 };
+      best = cost;
+    }
+  }
+  return plant;
+}
+
+function World({ game }) {
+  const { scene, gl, camera, setDpr } = useThree();
+  const images = useTexture(files);
+  const world = useRef(null);
+  useEffect(() => {
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.type = T.PCFShadowMap;
+    const compact = window.matchMedia('(pointer: coarse), (max-width: 780px)').matches;
+    gl.toneMapping = T.ACESFilmicToneMapping;
+    const materials = surfaceMaterials(images),
+      grounds = makeGrounds(scene, materials, gl);
+    const trees = createTrees(T, scene, layout, compact);
+    trees.shadeGround(grounds.field);
+    const flowers = createBotany(T, scene, layout),
+      craft = createCraft(T, scene, layout);
+    flowers.shadeGround(grounds.field);
+    const structures = makeStructures(scene, materials);
+    const pointer = new T.Vector2(),
+      ray = new T.Raycaster();
+    const screens = structures.displays.map((entry) => entry.screen);
+    game.pick = (x, y) => {
+      const bounds = gl.domElement.getBoundingClientRect();
+      pointer.set((2 * (x - bounds.left)) / bounds.width - 1, 1 - (2 * (y - bounds.top)) / bounds.height);
+      ray.setFromCamera(pointer, camera);
+      ray.far = 11;
+      if (game.s.mode === 'walk' && ray.intersectObject(craft.bike, true).length) return 'bike';
+      if (game.s.mode !== 'boat' && ray.intersectObject(craft.boat, true).length) return 'boat';
+      const hit = ray.intersectObjects(screens, false)[0];
+      if (hit) return structures.displays[screens.indexOf(hit.object)].p.id;
+      return '';
+    };
+    let gone = false,
+      collision;
+    const physics = createCollision([...trees.colliders, ...structures.colliders]).then((engine) => {
+      if (gone) engine.dispose();
+      else {
+        collision = engine;
+        game.clear = engine.clear;
+      }
+    });
+    Promise.all([trees.ready, flowers.ready, physics])
+      .then(() => {
+        if (gone) return;
+        world.current = {
+          trees,
+          grounds,
+          flowers,
+          craft,
+          structures,
+          collision,
+          labels: [...trees.labels, ...flowers.labels],
+          vec: new T.Vector3(),
+          frames: 0,
+          elapsed: 0,
+          report: -1,
+          dim: compact,
+          focus: 0,
+          walk: 0,
+          framesTotal: 0,
+          compact,
+        };
+      })
+      .catch(() => {
+        if (!gone) game.failed();
+      });
+    const lost = () => game.failed();
+    const el = gl.domElement;
+    el.addEventListener('webglcontextlost', lost);
+    return () => {
+      gone = true;
+      el.removeEventListener('webglcontextlost', lost);
+      world.current = null;
+      game.pick = null;
+      collision?.dispose();
+      for (const item of [grounds, flowers, trees, craft, structures]) item.dispose();
+      scene.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+        o.geometry?.dispose();
+        o.material?.dispose();
+      });
+      scene.clear();
+    };
+    // useTexture returns a new array containing the same cached texture references.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, gl, scene]);
+  useFrame((state, delta) => {
+    const w = world.current;
+    if (!w || document.hidden) return;
+    if (w.width !== state.size.width || w.height !== state.size.height) {
+      w.width = state.size.width;
+      w.height = state.size.height;
+      // Scale the scene independently of the crisp, native-resolution text and map.
+      w.dpr = Math.min(
+        window.devicePixelRatio,
+        1.6,
+        Math.sqrt((w.compact ? 930000 : 1650000) / Math.max(1, w.width * w.height)),
+      );
+      game.resolution = w.dpr;
+      setDpr(game.resolution);
+    }
+    const { s, input } = game,
+      dt = Math.min(0.105, delta),
+      portrait = camera.aspect < 0.83;
+    if (game.active) {
+      const substeps = Math.ceil(dt / 0.022) || 1;
+      for (let i = 0; i < substeps; i++) step(s, input, dt / substeps, w.collision.move);
+    } else s.time += dt;
+    const bike = s.mode === 'bike',
+      boat = s.mode === 'boat';
+    const moving = game.active && !game.reduced;
+    const ground = height(s.x, s.z),
+      hill = height(s.x + Math.sin(s.yaw), s.z - Math.cos(s.yaw)) - ground;
+    const bob = moving
+      ? boat
+        ? 0.021 * Math.sin(s.time * 2)
+        : bike
+          ? (0.009 * Math.sin(s.time * 5) * s.speed) / 6
+          : 0.028 * Math.sin(w.walk) * Math.min(1, Math.abs(s.speed))
+      : 0;
+    w.walk += s.speed * dt * 4.8;
+    const y = (boat ? 0.98 : ground + (bike ? 1.55 : 1.64)) + (portrait && (bike || boat) ? 0.14 : 0) + bob;
+    const back = game.intro ? clamp(4.45 / camera.aspect - 7, 0, 9) : portrait && (bike || boat) ? 0.145 : 0;
+    camera.position.set(s.x - Math.sin(s.yaw) * back, y, s.z + Math.cos(s.yaw) * back);
+    let pitch = game.intro
+      ? 0.085
+      : (boat || bike ? -0.12 : -0.077) + s.pitch + (boat ? 0 : clamp(hill, -0.18, 0.18) * 0.65);
+    let yaw = s.yaw + s.look;
+    if (s.focus) {
+      const p = s.focus;
+      w.focus = game.reduced ? 1 : damp(w.focus, 1, 6, dt);
+      const dist = clamp(1.24 / Math.min(camera.aspect, 1.6) + 0.81, 2.21, 5.4);
+      camera.position.lerp(
+        w.vec.set(
+          p.deskX - dist * Math.sin(p.yaw),
+          height(p.deskX, p.deskZ) + 1.81,
+          p.deskZ + dist * Math.cos(p.yaw),
+        ),
+        w.focus,
+      );
+      yaw = p.yaw;
+      pitch = -0.014;
+    } else w.focus = 0;
+    const fov = game.intro ? (portrait ? 72 : 61) : portrait ? 80 : 65;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.rotation.set(pitch, -yaw, bike && moving ? (-s.steer * 0.062 * s.speed) / 6 : 0, 'YXZ');
+    w.trees.update(s.time, s, w.dim);
+    w.flowers.update(s.time, s);
+    w.craft.update(s.time, s);
+    w.structures.update(s);
+    w.grounds.update(s.time, s, w.dim);
+    // Take ownership of the frame so the GPU never renders incomplete geometry.
+    gl.render(scene, camera);
+    if (++w.framesTotal === 2) game.ready();
+    if (s.time - w.report > 0.105 && game.active) {
+      const hud = instrument(s);
+      if (game.names && !s.focus && !hud.near) hud.plant = closestLabel(w.labels, s, camera, w.vec);
+      game.report(hud);
+      w.report = s.time;
+    }
+    if (w.framesTotal < 7 || delta > 0.5) return;
+    w.elapsed += delta;
+    w.frames++;
+    if (w.elapsed > 2.5) {
+      const fps = w.frames / w.elapsed;
+      if (fps < 34 && state.viewport.dpr > w.dpr * 0.73) {
+        w.dim = true;
+        game.resolution = Math.max(w.dpr * 0.72, state.viewport.dpr * 0.88);
+        setDpr(game.resolution);
+      } else if (fps > 56 && state.viewport.dpr < w.dpr) {
+        game.resolution = Math.min(w.dpr, state.viewport.dpr * 1.08);
+        setDpr(game.resolution);
+      }
+      w.elapsed = 0;
+      w.frames = 0;
+    }
+  }, 1);
+  return null;
+}
+
+function Scene({ game, paused }) {
+  return (
+    <Canvas
+      shadows="basic"
+      frameloop={paused ? 'demand' : 'always'}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      dpr={game.resolution || 1}
+      camera={{ fov: 61, near: 0.035, far: 610, position: [0, 3.4, 125] }}
+    >
+      <Suspense fallback={null}>
+        <World game={game} />
+      </Suspense>
+    </Canvas>
+  );
+}
+export default React.memo(Scene);

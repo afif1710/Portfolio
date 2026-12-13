@@ -1,0 +1,11 @@
+The bicycle, speedometer, wooden boat, oars and fish are original 3D assets for this portfolio.
+
+Wood Table 001 by Dimitrios Savva and Rico Cilliers, Poly Haven, CC0.
+Diffuse and OpenGL normal maps are tiled across the boat timbers.
+https://polyhaven.com/a/wood_table_001
+
+Brown Leather by Rob Tuytel, Poly Haven, CC0.
+Albedo and OpenGL normal maps resized for the saddle, grips and oar handles.
+https://polyhaven.com/a/brown_leather
+
+https://polyhaven.com/license

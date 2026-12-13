@@ -1,0 +1,947 @@
+const ASSETS = '/garden/botany/';
+const TAU = Math.PI * 2;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+// Measurements in metres. The radius is that of one open flower, not a clump.
+// The four scanned plants at the start also establish the mesh archive order.
+const plants = [
+  ['Wood fern', 'scan', 0.48],
+  ['Gazania', 'scan', 0.19],
+  ['Periwinkle', 'scan', 0.37],
+  ['Tufted grass', 'scan', 0.29],
+  ['Hibiscus', 'hibiscus', 1.17, 0.105, '#ce4453', 5],
+  ['Garden rose', 'rose', 0.89, 0.078, '#ee6f77', 9],
+  ['Tea rose', 'rose', 1.1, 0.084, '#ffdbaa', 10],
+  ['Peony', 'rose', 0.72, 0.103, '#ec9eb5', 12],
+  ['Dahlia', 'double', 0.93, 0.102, '#dc334d', 15],
+  ['Corn poppy', 'poppy', 0.64, 0.066, '#f74729', 5],
+  ['Cosmos', 'daisy', 0.94, 0.066, '#e67bad', 8],
+  ['Oxeye daisy', 'daisy', 0.57, 0.049, '#fffdf0', 22],
+  ['Coneflower', 'cone', 0.84, 0.069, '#c266aa', 15],
+  ['Black-eyed Susan', 'cone', 0.74, 0.064, '#ffc216', 14],
+  ['Sunflower', 'sunflower', 1.63, 0.15, '#faba19', 29],
+  ['Marigold', 'double', 0.4, 0.046, '#ff921c', 14],
+  ['Cornflower', 'double', 0.77, 0.039, '#5d74cf', 12],
+  ['Lavender', 'spike', 0.68, 0.016, '#9683e0', 11],
+  ['Rosemary', 'spike', 0.54, 0.011, '#b1b8da', 7],
+  ['Scarlet sage', 'spike', 0.71, 0.025, '#dd353d', 8],
+  ['Delphinium', 'spike', 1.24, 0.041, '#607de1', 15],
+  ['Foxglove', 'bell', 1.16, 0.034, '#df89ba', 13],
+  ['Bluebell', 'bell', 0.41, 0.023, '#8176c7', 7],
+  ['Lupine', 'spike', 0.92, 0.026, '#aa6fc1', 18],
+  ['Hydrangea', 'panicle', 1.13, 0.13, '#b7b7ef', 5],
+  ['Snowball viburnum', 'panicle', 1.36, 0.109, '#f3eed6', 5],
+  ['Tulip', 'tulip', 0.51, 0.056, '#fb7b57', 6],
+  ['Daylily', 'star', 0.84, 0.092, '#ed7b32', 6],
+  ['White lily', 'star', 0.91, 0.095, '#fff1d6', 6],
+  ['Bearded iris', 'iris', 0.78, 0.077, '#826cc7', 6],
+  ['Hellebore', 'poppy', 0.39, 0.048, '#eccec9', 6],
+  ['Anemone', 'poppy', 0.58, 0.057, '#ffefe9', 8],
+  ['Zinnia', 'double', 0.72, 0.057, '#fa649e', 12],
+  ['Canna', 'iris', 1.3, 0.079, '#f44323', 6],
+  ['Gardenia', 'rose', 0.68, 0.061, '#fffbed', 6],
+  ['Verbena', 'panicle', 0.56, 0.057, '#ac62c9', 5],
+  ['Gerbera', 'daisy', 0.51, 0.072, '#fe8c5d', 25],
+  ['Musk mallow', 'hibiscus', 0.69, 0.064, '#ffc4d5', 5],
+  ['Hosta', 'broadleaf', 0.48],
+  ['Fountain grass', 'grass', 0.94],
+  ['Sedge', 'grass', 0.58],
+  ['Cattail', 'reed', 1.53],
+  ['White water lily', 'lily', 0.052, 0.122, '#fffbec', 12],
+  ['Pink water lily', 'lily', 0.069, 0.127, '#f79ac1', 11],
+  ['Yellow water lily', 'lily', 0.066, 0.087, '#fada6e', 10],
+  ['Lotus', 'lotus', 0.52, 0.153, '#ffadbe', 10],
+  ['Pickerelweed', 'spike', 0.65, 0.018, '#8c87d2', 11],
+  ['Arrowhead', 'poppy', 0.66, 0.029, '#fffdf1', 3],
+  ['Yellow flag iris', 'iris', 0.94, 0.068, '#f5cf35', 6],
+  ['Marsh marigold', 'poppy', 0.36, 0.04, '#ffcc33', 6],
+  ['Flowering rush', 'panicle', 0.98, 0.062, '#f1b9d0', 5],
+].map(([name, form, height, radius, tint, count]) => ({ name, form, height, radius, tint, count }));
+
+// All surfaces share a texture atlas. Each blade has a crease, a slight twist
+// and a weighted tip. A flower head uses its own tilted coordinate system.
+function specimen(T, plant, random) {
+  const { name, form, height, radius, count, tint } = plant;
+  const { sin, cos, PI } = Math;
+  const positions = [],
+    uv = [],
+    colors = [],
+    indices = [];
+  const white = new T.Color('#fffbf2');
+  const pollen = new T.Color('#ffc13c');
+  const leaf = new T.Color(['rose', 'hibiscus', 'panicle'].includes(form) ? '#648742' : '#789850');
+  const shadow = new T.Color('#233e1c');
+  const bloom = new T.Color(tint || '#ffffff');
+  const root = new T.Vector3();
+  const upright = new T.Vector3(0, 1, 0);
+  const vertex = new T.Vector3();
+  const tone = new T.Color();
+  const axis = new T.Vector3();
+
+  function surface(across, length, tile, point) {
+    const offset = positions.length / 3;
+    for (let j = 0; j <= length; j++) {
+      const t = j / length;
+      for (let i = 0; i <= across; i++) {
+        const u = i / across;
+        point(u, t);
+        positions.push(vertex.x, vertex.y, vertex.z);
+        colors.push(tone.r, tone.g, tone.b);
+        uv.push(((tile % 3) + 0.01 + u * 0.98) / 3, 1 - (Math.floor(tile / 3) + 0.99 - t * 0.98) / 3);
+        if (i && j) {
+          const d = offset + j * (across + 1) + i;
+          const b = d - across - 1;
+          indices.push(b - 1, d - 1, b, b, d - 1, d);
+        }
+      }
+    }
+  }
+  function rod(a, b, width, tip, color) {
+    const orientation = new T.Quaternion().setFromUnitVectors(upright, axis.subVectors(b, a).normalize());
+    surface(4, 1, 8, (u, t) => {
+      const r = width + t * (tip - width);
+      vertex
+        .set(r * cos(TAU * u), 0, r * sin(TAU * u))
+        .applyQuaternion(orientation)
+        .add(t ? b : a);
+      tone.copy(color).multiplyScalar(0.67 + 0.33 * t);
+    });
+  }
+  function bead(center, w, h, color, slices = 5) {
+    surface(slices, 3, 8, (u, t) => {
+      const r = w * sin(t * PI);
+      vertex.set(r * cos(TAU * u), -h * cos(t * PI), r * sin(TAU * u)).add(center);
+      tone.copy(color).multiplyScalar(0.56 + 0.51 * t);
+    });
+  }
+  function blade(base, angle, reach, rise, width, arc, narrow = false) {
+    const twist = (random() - 0.5) * 1.05;
+    const pigment = leaf.clone().lerp(shadow, random() * 0.43);
+    surface(2, narrow ? 4 : 6, narrow ? 6 : 4, (u, t) => {
+      const a = angle + twist * t * t;
+      const profile = narrow
+        ? 0.33 + 0.67 * sin(t * PI * 0.92) ** 0.7 - 0.48 * t ** 3
+        : 0.04 + 0.96 * sin(PI * t) ** 0.78;
+      const edge = (2 * u - 1) * width * profile;
+      const distance = reach * (narrow ? t * t : t);
+      vertex
+        .set(
+          distance * cos(a) - edge * sin(a),
+          rise * t + arc * t * (1 - t) * 4 + Math.abs(edge) * 0.25 + edge * twist,
+          distance * sin(a) + edge * cos(a),
+        )
+        .add(base);
+      tone.copy(pigment).multiplyScalar(0.51 + t * 0.55 + u * 0.19);
+    });
+  }
+  function disk(base, angle, reach, lift, r) {
+    const end = base.clone().add(new T.Vector3(cos(angle) * reach, lift, sin(angle) * reach));
+    if (lift > 0.08) rod(base, end, 0.005, 0.0035, leaf);
+    surface(19, 3, 7, (u, t) => {
+      const a = angle + 0.15 + u * (TAU - 0.3);
+      const edge = r * t * (1 + 0.045 * cos(6 * a));
+      vertex
+        .set(edge * cos(a), r * t * t * (0.065 + 0.047 * sin(5 * a)) + 0.009 * t * cos(a), edge * sin(a))
+        .add(end);
+      tone
+        .copy(leaf)
+        .lerp(shadow, 0.18 + 0.34 * t)
+        .multiplyScalar(1 + 0.12 * cos(a * 18));
+    });
+  }
+  function head(center, rotation) {
+    const layerCount = { rose: 4, double: 3, lily: 3, lotus: 3, tulip: 2 }[form] || 1;
+    const centerColor =
+      { poppy: '#4c3029', cone: '#6f3a13', sunflower: '#613320', iris: '#ffc749' }[form] || '#f7b835';
+    const heart = new T.Color(centerColor);
+    const core =
+      radius * ({ sunflower: 0.49, cone: 0.27, daisy: 0.23, double: 0.18, iris: 0.075 }[form] || 0.16);
+    const soft = ['poppy', 'rose', 'hibiscus', 'tulip'].includes(form);
+    for (let layer = 0; layer < layerCount; layer++) {
+      const ring = count - (layerCount > 2 ? layer : 0);
+      const phase = layer * GOLDEN_ANGLE + random() * 0.35;
+      for (let p = 0; p < ring; p++) {
+        const a = phase + ((p + random() * 0.16) * TAU) / ring;
+        const opening = (random() - 0.5) * 0.24;
+        const length = radius * (0.92 + random() * 0.16) * (1 - layer * 0.155);
+        const width = length * (soft ? 1.37 : 1.1) * sin(PI / ring);
+        const hue = bloom.clone().lerp(white, random() * 0.047);
+        const iris = form === 'iris';
+        const uprightPetal = iris && p % 2 === 0;
+        const cup = form === 'tulip' ? 1.08 : form === 'rose' ? 0.53 + layer * 0.29 : layer * 0.24;
+        const fall = ['cone', 'star', 'sunflower', 'hibiscus'].includes(form) ? 0.56 : 0.18;
+        const openingHeight = opening + cup + (uprightPetal ? 0.89 : 0);
+        const edgeCurl = form === 'rose' ? -0.25 : 0.19;
+        const wide = soft || iris || form === 'star';
+        surface(wide ? 4 : 2, wide ? 4 : 3, 5, (u, t) => {
+          const side = u * 2 - 1;
+          const sweep = a + (layerCount > 1 ? 0.25 : 0.075) * t;
+          const shape = soft ? 0.09 + 0.91 * sin(t * 2.48) ** 0.84 : 0.095 + 0.91 * sin(t * PI) ** 0.72;
+          const offset = side * width * shape;
+          const curl = length * (1 - t * 0.46 * cup) * t;
+          const extent =
+            (core * 0.57 + curl * (1 - (core / radius) * 0.65)) * (1 - side * side * t ** 3 * 0.17);
+          let lift = 0.36 * t - fall * t ** 3 + openingHeight * t;
+          if (iris && !uprightPetal) lift -= t ** 3 * 0.66;
+          if (form === 'rose')
+            lift += 0.16 * sin(t * PI) - 0.18 * t ** 4 + 0.086 * sin(a * 2 + u * 7.5) * t ** 3;
+          if (form === 'tulip') lift += 0.19 * t;
+          lift += side * side * shape * edgeCurl + 0.08 * side * t + 0.043 * t * sin(u * 10 + a);
+          vertex.set(
+            extent * cos(sweep) - offset * sin(sweep),
+            lift * length,
+            extent * sin(sweep) + offset * cos(sweep),
+          );
+          vertex.applyQuaternion(rotation).add(center);
+          tone.copy(hue).multiplyScalar(0.35 + 0.77 * Math.sqrt(t));
+          if (form === 'hibiscus') tone.lerp(heart, 0.32 * (1 - t) ** 3);
+          if (iris && u === 0.5 && !uprightPetal && t < 0.73) tone.copy(pollen);
+        });
+      }
+    }
+    const coreLift = form === 'cone' ? core * 0.83 : core * 0.39;
+    const top = center.clone().add(new T.Vector3(0, coreLift, 0).applyQuaternion(rotation));
+    bead(top, core, coreLift * 1.08, heart, 9);
+    if (form === 'hibiscus' || form === 'star') {
+      const pistil = form === 'hibiscus';
+      for (let i = 0; i < (pistil ? 1 : 6); i++) {
+        const a = (i * TAU) / 6;
+        const r = pistil ? 0 : radius * 0.2;
+        const stigma = new T.Vector3(r * cos(a), radius * (pistil ? 0.84 : 0.53), r * sin(a))
+          .applyQuaternion(rotation)
+          .add(center);
+        rod(center, stigma, radius * 0.038, radius * 0.019, pistil ? bloom : white);
+        bead(stigma, radius * 0.048, radius * 0.063, pollen);
+        if (pistil)
+          for (let j = 0; j < 12; j++) {
+            const t = new T.Vector3(0.007 * cos(j * 2.4), -j * 0.0018, 0.007 * sin(j * 2.4))
+              .applyQuaternion(rotation)
+              .add(stigma);
+            bead(t, 0.0024, 0.0024, pollen, 3);
+          }
+      }
+    } else if (!['tulip', 'rose', 'double', 'iris'].includes(form)) {
+      for (let i = 0; i < 15; i++) {
+        const a = i * GOLDEN_ANGLE,
+          r = core * Math.sqrt((i + 0.5) / 15);
+        const seed = new T.Vector3(r * cos(a), coreLift * (1 - ((r * r) / (core * core)) * 0.5), r * sin(a))
+          .applyQuaternion(rotation)
+          .add(top);
+        bead(seed, core * 0.15, core * 0.21, i % 3 ? heart : pollen, 3);
+      }
+    }
+  }
+  function bells(start, end) {
+    for (let i = 0; i < count; i++) {
+      const t = i / count,
+        a = i * GOLDEN_ANGLE;
+      const stem = start.clone().lerp(end, t);
+      const length = radius * (2.3 - t);
+      const radial = new T.Vector3(cos(a), -0.74, sin(a)).normalize();
+      const axisRotation = new T.Quaternion().setFromUnitVectors(upright, radial);
+      surface(7, 3, 5, (u, v) => {
+        const r = length * (0.09 + 0.32 * Math.sqrt(v) + 0.13 * v ** 4);
+        vertex
+          .set(r * cos(u * TAU), length * v * (1 + 0.07 * cos(u * TAU * 3)), r * sin(u * TAU))
+          .applyQuaternion(axisRotation)
+          .add(stem);
+        tone
+          .copy(bloom)
+          .lerp(white, v * 0.22)
+          .multiplyScalar(0.58 + 0.64 * v);
+      });
+    }
+  }
+  function florets(center, r, n, size) {
+    for (let i = 0; i < n; i++) {
+      const angle = i * GOLDEN_ANGLE,
+        y = 1 - (i / n) * 1.29,
+        width = Math.sqrt(1 - y * y);
+      const direction = new T.Vector3(cos(angle) * width, y, sin(angle) * width);
+      const point = center.clone().addScaledVector(direction, r);
+      const rotation = new T.Quaternion().setFromUnitVectors(upright, direction);
+      const tint = bloom.clone().lerp(white, random() * 0.26);
+      if (r > size) rod(center, point, 0.0025, 0.001, leaf);
+      surface(8, 1, 5, (u, t) => {
+        const a = u * TAU;
+        const l = size * t * (0.79 + 0.24 * cos(4 * a));
+        vertex
+          .set(l * cos(a), size * t * 0.4, l * sin(a))
+          .applyQuaternion(rotation)
+          .add(point);
+        tone.copy(tint).multiplyScalar(0.35 + 0.74 * t);
+      });
+    }
+  }
+  function stem(rootPos, end, thickness, leaves, leafScale) {
+    const bend = rootPos.clone().lerp(end, 0.53);
+    bend.x += (random() - 0.5) * 0.078;
+    bend.z += (random() - 0.5) * 0.078;
+    rod(rootPos, bend, thickness, thickness * 0.82, shadow);
+    rod(bend, end, thickness * 0.82, thickness * 0.42, leaf);
+    for (let i = 0; i < leaves; i++) {
+      const t = 0.15 + (0.72 * i) / leaves;
+      const start =
+        t < 0.53 ? rootPos.clone().lerp(bend, t / 0.53) : bend.clone().lerp(end, (t - 0.53) / 0.47);
+      const length = leafScale * (1.08 - t * 0.64) * (0.78 + 0.38 * random());
+      blade(
+        start,
+        GOLDEN_ANGLE * i + end.z * 14,
+        length,
+        (random() - 0.18) * length * 0.61,
+        length * 0.32,
+        length * 0.33,
+      );
+    }
+  }
+  function spike(base, end) {
+    for (let i = 0; i < count; i++) {
+      const t = i / count,
+        a = GOLDEN_ANGLE * i;
+      const origin = base.clone().lerp(end, t);
+      const r = radius * (1.16 - t * 0.49);
+      const angle = new T.Quaternion().setFromUnitVectors(
+        upright,
+        new T.Vector3(cos(a), 0.38 + t * 0.92, sin(a)).normalize(),
+      );
+      const variation = bloom.clone().lerp(white, 0.1 * random() + t * 0.08);
+      surface(10, 1, 5, (u, v) => {
+        const lobe = 0.77 + 0.24 * cos(TAU * 5 * u);
+        const width = r * v * lobe;
+        vertex
+          .set(cos(TAU * u) * width, r * v * (1.2 + lobe * 0.42), sin(TAU * u) * width)
+          .applyQuaternion(angle)
+          .add(origin);
+        tone.copy(variation).multiplyScalar(0.4 + 0.88 * v);
+        if (!v) tone.lerp(pollen, 0.2);
+      });
+    }
+  }
+
+  if (form === 'lily' || form === 'lotus') {
+    const tall = form === 'lotus';
+    for (let i = 0; i < 4; i++) {
+      const level = tall && i % 2 ? 0.15 + random() * 0.2 : 0.018 + random() * 0.007;
+      disk(root, i * GOLDEN_ANGLE, 0.14 + i * 0.058, level, 0.097 + random() * 0.076);
+    }
+    const top = new T.Vector3(0, height, 0);
+    rod(root, top, 0.006, 0.005, leaf);
+    head(top, new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 0.24));
+  } else if (form === 'grass' || form === 'reed' || form === 'broadleaf') {
+    const broad = form === 'broadleaf';
+    for (let i = 0; i < (broad ? 15 : 32); i++) {
+      const y = height * (0.2 + random() * 0.68);
+      const w = broad ? 0.076 : 0.009;
+      blade(root, i * GOLDEN_ANGLE, height * (0.97 - (y / height) * 0.81), y, w, 0.16 * height, !broad);
+    }
+    if (form === 'reed' || name === 'Fountain grass')
+      for (let i = 0; i < 4; i++) {
+        const tip = new T.Vector3(
+          0.18 * cos(i * 2.4),
+          height * (0.82 + random() * 0.18),
+          0.18 * sin(i * 2.4),
+        );
+        const seed = tip.clone().multiplyScalar(0.87);
+        rod(root, tip, 0.004, 0.001, leaf);
+        rod(seed, tip, 0.016, 0.012, new T.Color(form === 'reed' ? '#673d21' : '#d4bf8a'));
+      }
+  } else {
+    const isSpike = form === 'spike';
+    const bell = form === 'bell';
+    const shrub = ['rose', 'panicle', 'hibiscus'].includes(form);
+    const strap = ['star', 'iris', 'tulip'].includes(form);
+    const arms = shrub || isSpike ? 3 : 1;
+    const base = new T.Vector3(0, shrub ? height * 0.32 : 0, 0);
+    if (shrub) {
+      rod(root, base, 0.009, 0.007, shadow);
+      for (let i = 0; i < 7; i++) {
+        const origin = root.clone().lerp(base, 0.16 + random() * 0.8);
+        blade(origin, i * GOLDEN_ANGLE, 0.12 + random() * 0.12, 0.08, 0.051, 0.055);
+      }
+    }
+    if (isSpike || strap || bell || name === 'Arrowhead') {
+      const width = isSpike ? 0.015 : form === 'tulip' ? 0.059 : 0.032;
+      for (let i = 0; i < 12; i++) {
+        blade(
+          root,
+          i * GOLDEN_ANGLE,
+          height * (0.16 + random() * 0.29),
+          height * (0.23 + random() * 0.48),
+          width,
+          0.085,
+          true,
+        );
+      }
+    }
+    for (let i = 0; i < arms; i++) {
+      const reach = height * (i === 0 ? 0.068 : 0.21);
+      const a = i * GOLDEN_ANGLE;
+      const end = new T.Vector3(reach * cos(a), height * (1 - i * 0.117), reach * sin(a));
+      const leafCount = strap ? 0 : isSpike ? 3 : shrub ? 8 : 7;
+      stem(base, end, 0.0035 + height * 0.003, leafCount, Math.min(0.29, height * (isSpike ? 0.18 : 0.31)));
+      if (form === 'panicle') florets(end, radius * 0.74, 32, radius * 0.34);
+      else if (isSpike) spike(base.clone().lerp(end, 0.69), end);
+      else if (bell) bells(base.clone().lerp(end, 0.54), end);
+      else {
+        const tilt = form === 'sunflower' || form === 'hibiscus' ? 1.04 : 0.22 + random() * 0.68;
+        const rotation = new T.Quaternion().setFromAxisAngle(new T.Vector3(sin(a), 0, -cos(a)), tilt);
+        head(end, rotation);
+      }
+    }
+    if (!shrub && !strap && !isSpike && !bell) {
+      for (let i = 0; i < 8; i++) {
+        const reach = height * (0.12 + random() * 0.17);
+        blade(root, i * GOLDEN_ANGLE, reach, reach * 0.64, reach * 0.28, reach * 0.38);
+      }
+    }
+    // Smaller, unbroken buds catch the light between the open heads.
+    if (!strap && !isSpike && !bell && form !== 'sunflower' && form !== 'panicle') {
+      for (let i = 0; i < 2; i++) {
+        const reach = height * (0.12 + 0.09 * random()),
+          a = GOLDEN_ANGLE * (i + 0.53);
+        const tip = new T.Vector3(cos(a) * reach, height * (0.53 + random() * 0.35), sin(a) * reach);
+        const bud = radius * (0.14 + random() * 0.09);
+        stem(base, tip, 0.0035, 3, height * 0.135);
+        bead(tip, bud, bud * 1.37, bloom);
+        tip.y -= bud * 0.72;
+        bead(tip, bud * 0.99, bud * 0.77, leaf);
+      }
+    }
+  }
+  const mesh = new T.BufferGeometry();
+  mesh.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  mesh.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  mesh.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  mesh.setIndex(indices);
+  mesh.computeVertexNormals();
+  return mesh;
+}
+
+// Each scan starts with its vertex and index counts. Signed 16-bit components
+// keep the leaves, normals and packed UVs to 16 bytes per vertex on disk.
+function scans(T, buffer) {
+  const result = [];
+  let offset = 0;
+  while (offset < buffer.byteLength) {
+    const header = new DataView(buffer, offset, 8);
+    const count = header.getUint32(0, true),
+      indices = header.getUint32(4, true);
+    const src = new Int16Array(buffer, offset + 8, count * 8);
+    const pos = new Float32Array(count * 3),
+      normal = new Float32Array(count * 3),
+      uv = new Float32Array(count * 2);
+    for (let i = 0; i < count; i++) {
+      for (let j = 0; j < 3; j++) {
+        pos[i * 3 + j] = src[i * 8 + j] / 20000;
+        normal[i * 3 + j] = src[i * 8 + j + 3] / 30000;
+      }
+      uv[i * 2] = src[i * 8 + 6] / 30000;
+      uv[i * 2 + 1] = 1 - src[i * 8 + 7] / 30000;
+    }
+    const shape = new T.BufferGeometry();
+    shape.setAttribute('position', new T.BufferAttribute(pos, 3));
+    shape.setAttribute('normal', new T.BufferAttribute(normal, 3));
+    shape.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    shape.setAttribute('color', new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3));
+    offset += 8 + src.byteLength;
+    shape.setIndex(new T.BufferAttribute(new Uint16Array(buffer, offset, indices), 1));
+    offset += 2 * indices;
+    result.push(shape);
+  }
+  return result;
+}
+function generator(seed) {
+  return () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+// Indices into the species catalogue above. Each bed has a principal drift,
+// a second ribbon of blooms and a low border. Neighbours share a palette.
+const drifts = {
+  rose: [
+    [5, 6, 5, 7],
+    [8, 34, 21, 32],
+    [30, 2, 17],
+  ],
+  lavender: [
+    [17, 17, 23],
+    [20, 18, 11],
+    [18, 1, 17],
+  ],
+  hibiscus: [
+    [4, 37, 4],
+    [19, 28, 27],
+    [36, 2, 15],
+  ],
+  meadow: [
+    [9, 10, 13, 14, 11],
+    [12, 16, 32, 11],
+    [1, 3, 15],
+  ],
+  orchard: [
+    [11, 31, 10],
+    [9, 16, 14],
+    [22, 1, 3],
+  ],
+  iris: [
+    [29, 28, 29],
+    [27, 20, 31],
+    [22, 26, 38],
+  ],
+  shade: [
+    [24, 25, 21],
+    [30, 38, 35],
+    [22, 0, 2],
+  ],
+  wood: [
+    [0, 38, 0],
+    [21, 25, 22],
+    [30, 3, 0],
+  ],
+  glass: [
+    [33, 34, 8],
+    [19, 24, 28],
+    [36, 15, 38],
+  ],
+  tropical: [
+    [33, 4, 37],
+    [27, 19, 35],
+    [38, 36, 2],
+  ],
+  pond: [
+    [48, 46, 50],
+    [40, 47, 41],
+    [49, 40],
+  ],
+};
+const BIN = 10;
+const binKey = (x, z) => x * 1024 + z;
+const floating = (id) => id >= 42 && id <= 45;
+
+function plantGarden(layout) {
+  const rand = generator(69331);
+  const choose = (a) => a[Math.floor(rand() * a.length)];
+  const occupied = new Set(),
+    labelled = new Set(),
+    labels = [],
+    bins = new Map();
+  function add(id, x, y, z, scale, canLabel = true) {
+    const key = binKey(Math.floor(x / BIN), Math.floor(z / BIN));
+    let bin = bins.get(key);
+    if (!bin) {
+      bin = [];
+      bins.set(key, bin);
+    }
+    const angle = TAU * rand();
+    const light = 0.76 + rand() * 0.38;
+    const shift = rand() * 0.25 - 0.125;
+    // Break up identical profiles, including the distance at which nearby
+    // specimens swap to the full curved petal geometry.
+    const sx = scale * (0.94 + rand() * 0.14),
+      sy = scale * (0.88 + rand() * 0.23);
+    bin.push({
+      id,
+      x,
+      y,
+      z,
+      sy,
+      cos: Math.cos(angle) * sx,
+      sin: Math.sin(angle) * sx,
+      red: light * (1 + shift),
+      green: light,
+      blue: light * (1 - shift),
+      lod: 0.87 + rand() * 0.26,
+    });
+    if (canLabel && id !== 3) {
+      const span = floating(id) ? 4.1 : 4.6;
+      const cell = binKey(Math.floor(x / span), Math.floor(z / span));
+      if (!labelled.has(cell)) {
+        labelled.add(cell);
+        labels.push({ x, y: y + sy * plants[id].height, z, name: plants[id].name });
+      }
+    }
+  }
+  for (const bed of layout.beds) {
+    const { x, z, r, kind } = bed;
+    const entry = r < 3 && Math.abs(x) < 8 && z > 92;
+    let [main, secondary, edge] = (drifts[kind] || drifts.meadow).map(choose);
+    if (entry) {
+      // The gate frames the view from the entrance. Leave the lower edge
+      // open and set the taller, branching flowers behind it.
+      [main, secondary, edge] = [
+        [6, 7, 2],
+        [17, 21, 36],
+        [4, 28, 26],
+        [5, 7, 1],
+        [29, 27, 17],
+        [6, 8, 36],
+        [17, 23, 11],
+        [4, 37, 2],
+      ][Math.round((128 - z) / 4)] || [5, 7, 1];
+    }
+    const spacing = entry ? 0.28 : kind === 'meadow' ? 0.37 : 0.41;
+    const offset = rand() * TAU;
+    const radius = r * (entry ? 1.08 : 1);
+    const rows = Math.ceil((radius * 1.2) / spacing);
+    const tilt = Math.cos(offset),
+      turn = Math.sin(offset);
+    for (let i = -rows; i <= rows; i++)
+      for (let j = -rows; j <= rows; j++) {
+        const u = spacing * (i + rand() * 0.75 - 0.37),
+          v = spacing * (j + rand() * 0.75 - 0.37);
+        const dx = u * tilt - v * turn,
+          dz = v * tilt + u * turn;
+        const d = (dx * dx + dz * dz) / (radius * radius);
+        const wave = Math.sin(dx * 1.14 + offset) + Math.cos(dz * 1.6 + offset);
+        if (d > 1 + 0.15 * wave || rand() < 0.055) continue;
+        const px = x + dx,
+          pz = z + dz;
+        const key = Math.floor(px * 3.4) * 10000 + Math.floor(pz * 3.4);
+        if (occupied.has(key) || !layout.isClear(px, pz, 0.11)) continue;
+        occupied.add(key);
+        const low = entry ? Math.abs(px) < 2.94 + 0.19 * wave : d > 0.72 + 0.11 * wave;
+        const id = low ? edge : wave > 0.48 ? secondary : main;
+        const scale = (entry ? 1.12 : 1) * (0.83 + rand() * 0.31) * (low ? 0.93 : 1);
+        const py = layout.height(px, pz) - 0.027;
+        add(id, px, py, pz, scale);
+        // Ferns and grass fill the gaps underneath taller stems.
+        if (!low && plants[id].height > 0.52 && rand() < (entry ? 0.44 : 0.24)) {
+          const ground = kind === 'wood' || kind === 'shade' ? 0 : rand() > 0.55 ? 38 : 3;
+          add(ground, px + 0.08, py, pz + 0.06, 0.64 + rand() * 0.3, false);
+        }
+      }
+  }
+  // Thin naturalised flowers along sections of the longer approach paths.
+  // Leave breaks between patches and keep the centre of each path free.
+  for (const { line, width } of layout.paths) {
+    for (let i = 2; i < line.length; i += 6) {
+      const p = line[i],
+        q = line[i - 1];
+      const angle = Math.atan2(p.z - q.z, p.x - q.x);
+      const side = (rand() < 0.5 ? -1 : 1) * (width * 0.5 + 1.15 + rand() * 1.7);
+      const id = choose([39, 39, 11, 9, 16, 10, 13, 1, 3, 3]);
+      for (let j = 0; j < 32; j++) {
+        const along = (rand() - 0.5) * 6,
+          cross = side + (rand() - 0.5) * 2.1;
+        const x = p.x + along * Math.cos(angle) - cross * Math.sin(angle);
+        const z = p.z + along * Math.sin(angle) + cross * Math.cos(angle);
+        if ((Math.abs(x) < 8 && z > 94 && z < 139) || !layout.isClear(x, z, 0.22)) continue;
+        add(j % 4 === 0 ? 3 : id, x, layout.height(x, z) - 0.023, z, 0.67 + rand() * 0.42);
+      }
+    }
+  }
+  // Marsh plants follow the actual waterline. Lily rafts sit farther out
+  // on the water, with clear turning space at each of the four landings.
+  const shore = layout.shoreline;
+  for (let i = 0; i < shore.length; i++) {
+    const p = shore[i],
+      q = shore[(i + 1) % shore.length];
+    if (i % 7 !== 4) {
+      const edge = choose([40, 40, 41, 46, 47, 48, 49, 50]);
+      for (let j = 0; j < 23; j++) {
+        const t = rand(),
+          s = 1 + (rand() - 0.32) * 0.028;
+        const x = (p.x + (q.x - p.x) * t) * s,
+          z = (p.z + (q.z - p.z) * t) * s;
+        if (layout.docks.some((d) => (x - d.shoreX) ** 2 + (z - d.shoreZ) ** 2 < 11)) continue;
+        const id = j % 3 ? edge : 40;
+        add(id, x, layout.height(x, z) - 0.018, z, 0.74 + rand() * 0.49);
+      }
+    }
+    if (i % 3 !== 1 && i % 40 !== 38 && i % 40 !== 2) continue;
+    const type = choose([42, 42, 43, 44, 45]);
+    const s = 0.86 + rand() * 0.092;
+    const n = 15 + Math.floor(rand() * 25),
+      phase = rand() * TAU;
+    for (let j = 0; j < n; j++) {
+      const a = phase + j * GOLDEN_ANGLE,
+        rad = 0.48 * Math.sqrt(j);
+      const x = p.x * s + Math.cos(a) * rad * 1.12 + (rand() - 0.5) * 0.23;
+      const z = p.z * s + Math.sin(a) * rad * 0.81 + (rand() - 0.5) * 0.23;
+      if (layout.shoreDistance(x, z) > -1.1) continue;
+      if (
+        layout.docks.some(
+          (d) =>
+            (x - d.boatX) ** 2 + (z - d.boatZ) ** 2 < 13 || (x - d.shoreX) ** 2 + (z - d.shoreZ) ** 2 < 24,
+        )
+      )
+        continue;
+      add(type, x, 0, z, 0.8 + rand() * 0.42);
+    }
+  }
+  return { bins, labels };
+}
+
+// The border atlas is baked from these same specimens at a fixed low angle.
+// Its crossed planes share one instanced draw, regardless of the mix of species.
+function distantShape(T, capacity) {
+  const g = new T.BufferGeometry();
+  const points = [],
+    uv = [],
+    triangles = [];
+  for (let i = 0; i < 2; i++) {
+    const j = points.length / 3;
+    for (let v = 0; v < 2; v++)
+      for (let u = 0; u < 2; u++) {
+        points.push(i ? 0 : u - 0.5, v - 0.5, i ? u - 0.5 : 0);
+        uv.push(0.009 + u * 0.982, 0.009 + v * 0.982);
+      }
+    triangles.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
+  }
+  g.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.setAttribute(
+    'slot',
+    new T.InstancedBufferAttribute(new Float32Array(capacity * 2), 2).setUsage(T.DynamicDrawUsage),
+  );
+  g.setIndex(triangles);
+  return g;
+}
+
+function swaying(material, clock, mode) {
+  const far = mode === 'distant';
+  material.customProgramCacheKey = () => mode;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.plantTime = clock;
+    let source = 'uniform float plantTime;\n' + shader.vertexShader;
+    if (far) {
+      source =
+        'attribute vec2 slot;\n' +
+        source.replace(
+          '#include <uv_vertex>',
+          `
+        #include <uv_vertex>
+        vMapUv = (vMapUv + slot) / vec2(8.,7.);
+      `,
+        );
+    }
+    // The direction of the breeze stays in world space even as neighbouring
+    // stems have their own twists. The base of each stem is stationary.
+    shader.vertexShader = source.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      vec2 root=instanceMatrix[3].xz;
+      float phase=dot(root,vec2(.44,.29));
+      float breeze=sin(1.23*plantTime-phase)+.3*sin(3.45*plantTime-phase*3.7);
+      float stem=max(0.,position.y${far ? '+ .41' : ''});
+      vec2 axis=normalize(instanceMatrix[0].xz);
+      transformed.xz += vec2(axis.x+.62*axis.y,.62*axis.x-axis.y)*(.022*breeze*stem*stem);
+      ${
+        mode === 'water'
+          ? `
+        float swash=.014*sin(root.x*1.2-root.y*.7+plantTime*1.8)
+                    +.009*sin(-root.y*3.-plantTime*2.1);
+        transformed.y+=swash/max(.5,instanceMatrix[1].y);
+      `
+          : ''
+      }
+    `,
+    );
+  };
+  return material;
+}
+
+function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
+  const leafOptions = {
+    side: T.DoubleSide,
+    map: detailMap,
+    vertexColors: true,
+    alphaTest: 0.32,
+    emissive: 0x090906,
+  };
+  const detail = swaying(new T.MeshLambertMaterial(leafOptions), clock, 'land');
+  const pond = swaying(new T.MeshLambertMaterial(leafOptions), clock, 'water');
+  const distant = swaying(
+    new T.MeshBasicMaterial({ side: T.DoubleSide, map: distanceMap, alphaTest: 0.23 }),
+    clock,
+    'distant',
+  );
+  const batches = [];
+  const tint = new T.Color(),
+    matrix = new T.Matrix4();
+  function batch(shape, material, capacity) {
+    const m = new T.InstancedMesh(shape, material, capacity);
+    m.count = 0;
+    m.frustumCulled = false;
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    m.setColorAt(0, tint);
+    m.instanceColor.setUsage(T.DynamicDrawUsage);
+    m.receiveShadow = material !== distant;
+    m.castShadow = material === detail && !compact;
+    group.add(m);
+    batches.push(m);
+    return m;
+  }
+  const limit = compact ? 12300 : 22000;
+  const borders = batch(distantShape(T, limit), distant, limit);
+  const slots = borders.geometry.attributes.slot;
+  const species = meshes.map((g, id) => {
+    g.computeBoundingBox();
+    const { min, max } = g.boundingBox;
+    const w = 2 * Math.max(0.06, -min.x, max.x, -min.z, max.z) * 1.14;
+    const h = (max.y - Math.min(0, min.y)) * 1.16 + w * 0.16;
+    const center = (max.y + Math.min(0, min.y)) * 0.5;
+    const water = floating(id),
+      cost = g.index.count / 3;
+    const range = (water ? 9 : Math.min(4.8, Math.max(3.1, 152 / Math.sqrt(cost)))) * (compact ? 0.81 : 1);
+    const model = batch(g, water ? pond : detail, compact ? 290 : 480);
+    return { model, w, h, center, range };
+  });
+  function write(p, d2) {
+    const { x, y, z, id, cos, sin, sy, red, green, blue, lod } = p;
+    const { model, w, h, center, range } = species[id];
+    const near = d2 < range * range * lod && model.count < model.instanceMatrix.count;
+    const m = near ? model : borders;
+    if (m.count >= m.instanceMatrix.count) return;
+    const scale = near ? 1 : w;
+    const a = cos * scale,
+      b = sin * scale;
+    if (!near) slots.setXY(m.count, id % 8, 6 - Math.floor(id / 8));
+    matrix.set(a, 0, b, x, 0, near ? sy : sy * h, 0, near ? y : y + center * sy, -b, 0, a, z, 0, 0, 0, 1);
+    tint.setRGB(red, green, blue);
+    m.setMatrixAt(m.count, matrix);
+    m.setColorAt(m.count, tint);
+    m.count++;
+  }
+  function upload(attr, n) {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0, n * attr.itemSize);
+    attr.needsUpdate = true;
+  }
+  function paint(bins, x, z, yaw) {
+    for (const mesh of batches) mesh.count = 0;
+    const reach = compact ? 54 : 74;
+    const forwardX = Math.sin(yaw),
+      forwardZ = -Math.cos(yaw);
+    const bx = Math.floor(x / BIN),
+      bz = Math.floor(z / BIN);
+    // Work outwards from the viewer. If a particularly dense section ever
+    // reaches the buffer capacity, keep the plants closest to the visitor.
+    for (let r = 0; r <= Math.ceil(reach / BIN); r++) {
+      for (let i = -r; i <= r; i++)
+        for (let j = -r; j <= r; j++) {
+          if (Math.abs(i) !== r && Math.abs(j) !== r) continue;
+          const points = bins.get(binKey(bx + i, bz + j));
+          if (!points) continue;
+          for (const plant of points) {
+            const dx = plant.x - x,
+              dz = plant.z - z,
+              d2 = dx * dx + dz * dz;
+            if (d2 >= reach * reach * plant.lod) continue;
+            const along = dx * forwardX + dz * forwardZ;
+            // The reflection and shadow cameras still need garden silhouettes
+            // outside the eye's field of view. Spend close detail only in front.
+            write(plant, along < -0.65 ? Math.max(110, d2) : d2);
+          }
+        }
+    }
+    for (const mesh of batches) {
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) {
+        upload(mesh.instanceMatrix, mesh.count);
+        upload(mesh.instanceColor, mesh.count);
+      }
+    }
+    if (borders.count) upload(slots, borders.count);
+  }
+  function dispose() {
+    for (const mesh of batches) {
+      mesh.geometry.dispose();
+      mesh.dispose();
+    }
+    detail.dispose();
+    distant.dispose();
+    pond.dispose();
+  }
+  return { paint, dispose };
+}
+
+export function createBotany(THREE, scene, layout) {
+  const group = new THREE.Group();
+  group.name = 'Garden planting';
+  scene.add(group);
+  const clock = { value: 0 };
+  const { bins, labels } = plantGarden(layout);
+  const compact =
+    typeof matchMedia !== 'undefined' && matchMedia('(max-width: 780px), (pointer: coarse)').matches;
+  const loader = new THREE.TextureLoader();
+  const maps = [];
+  let batches,
+    disposed = false,
+    x = 0,
+    z = 125,
+    yaw = 0;
+  async function texture(name) {
+    const map = await loader.loadAsync(ASSETS + name);
+    map.colorSpace = THREE.SRGBColorSpace;
+    if (disposed) map.dispose();
+    else maps.push(map);
+    return map;
+  }
+  const ready = Promise.all([
+    texture('botanical.webp'),
+    texture('borders.webp'),
+    fetch(ASSETS + 'undergrowth.bin').then((response) => {
+      if (!response.ok) throw new Error('The garden plant models could not be loaded');
+      return response.arrayBuffer();
+    }),
+  ]).then(([detail, distance, buffer]) => {
+    if (disposed) return;
+    const source = scans(THREE, buffer);
+    const shapes = plants.map((plant, i) => source[i] || specimen(THREE, plant, generator(5271 + i)));
+    batches = makeBatches(THREE, group, shapes, detail, distance, clock, compact);
+    batches.paint(bins, x, z, yaw);
+  });
+  function update(time, player) {
+    clock.value = time;
+    const angle = (player.yaw || 0) + (player.look || 0);
+    if ((x - player.x) ** 2 + (z - player.z) ** 2 < 0.23 && Math.abs(yaw - angle) < 0.15) return;
+    x = player.x;
+    z = player.z;
+    yaw = angle;
+    batches?.paint(bins, x, z, yaw);
+  }
+  // Apply contact shade to the terrain colours once. Use a soft density
+  // field so that the edges follow actual stems and gaps beside the paths.
+  function shadeGround(field) {
+    const { position, color } = field.geometry.attributes;
+    const coverage = new Map();
+    const key = (x, z) => x * 4096 + z;
+    for (const points of bins.values()) {
+      for (const plant of points) {
+        if (floating(plant.id)) continue;
+        const id = key(Math.floor(plant.x), Math.floor(plant.z));
+        const height = plants[plant.id].height * plant.sy;
+        coverage.set(id, (coverage.get(id) || 0) + Math.min(height, 1) * 0.17);
+      }
+    }
+    for (let i = 0; i < position.count; i++) {
+      const x = position.getX(i) - 0.5,
+        z = position.getZ(i) - 0.5;
+      const u = Math.floor(x),
+        v = Math.floor(z);
+      let density = 0;
+      for (let j = u; j <= u + 1; j++)
+        for (let k = v; k <= v + 1; k++) {
+          density += (coverage.get(key(j, k)) || 0) * (1 - Math.abs(j - x)) * (1 - Math.abs(k - z));
+        }
+      if (!density) continue;
+      const shade = 1 - 0.71 * (1 - Math.exp(-density * 2.4));
+      color.setXYZ(i, color.getX(i) * shade, color.getY(i) * shade, color.getZ(i) * shade);
+    }
+    color.needsUpdate = true;
+  }
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    scene.remove(group);
+    batches?.dispose();
+    for (const map of maps) map.dispose();
+    group.clear();
+    bins.clear();
+  }
+  return { labels, ready, update, shadeGround, dispose };
+}

@@ -1,0 +1,4 @@
+# Keep PDF cross-reference byte offsets intact across Windows and Unix checkouts.
+public/cv/*.pdf binary
+public/garden/**/*.bin binary
+public/garden/**/*.webp binary

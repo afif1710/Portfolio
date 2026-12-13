@@ -1,0 +1,33 @@
+Tree textures
+
+The original photographs and surface maps are available through Poly Haven
+under CC0 1.0. https://polyhaven.com/license
+
+Island Tree 01 by Rob Tuytel and Rico Cilliers
+https://polyhaven.com/a/island_tree_01
+
+Shrub 02 and Shrub 03 by Rico Cilliers
+https://polyhaven.com/a/shrub_02
+https://polyhaven.com/a/shrub_03
+
+Fir Tree 01 by Rob Tuytel and Rico Cilliers
+https://polyhaven.com/a/fir_tree_01
+
+Bark Willow 02 by Charlotte Baglioni
+https://polyhaven.com/a/bark_willow_02
+
+Sakura Bark by Charlotte Baglioni
+https://polyhaven.com/a/sakura_bark
+
+Pine Bark and Bark Bluegum by Dimitrios Savva
+https://polyhaven.com/a/pine_bark
+https://polyhaven.com/a/bark_bluegum
+
+Palm Tree Bark by Dimitrios Savva and Rico Cilliers
+https://polyhaven.com/a/palm_tree_bark
+
+branches.webp combines individual leaf and needle cutouts with custom
+branching patterns and blossoms. The bark, cherry, palm, pine and smooth
+textures are resized bark photographs and normal maps. grove.webp contains
+two views of each garden tree rendered from the procedural geometry and
+these textures.

@@ -1,0 +1,682 @@
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  AlignJustify,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Bike,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUp,
+  CircleHelp,
+  Compass,
+  Footprints,
+  Leaf,
+  Map as MapIcon,
+  Pause,
+  Play,
+  Sailboat,
+  ShipWheel,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { byId, clamp, docks, entrance, heading } from './layout';
+import {
+  destination,
+  instrument,
+  land,
+  launch,
+  mount,
+  nearby,
+  newInputs,
+  setTrip,
+  startState,
+  stopMotion,
+  visit,
+} from './motion';
+import { exhibits } from './collection';
+import GuideMap, { MiniMap } from './GuideMap';
+import Portfolio from './Portfolio';
+import { ambience } from './sound';
+import '@fontsource/dm-sans/latin-400.css';
+import '@fontsource/dm-sans/latin-600.css';
+import '@fontsource/eb-garamond/latin-500.css';
+import './garden.css';
+
+const Scene = lazy(() => import('./Scene'));
+const nav = {
+  about: 'About',
+  projects: 'Projects',
+  craftedweb: 'Studio',
+  experience: 'Experience',
+  contact: 'Contact',
+};
+const iconFor = { bike: Bike, walk: Footprints, boat: Sailboat };
+const pageId = () => {
+  const id = window.location.hash.slice(1);
+  return nav[id] || exhibits[id] ? id : '';
+};
+const keys = {
+  KeyW: 'forward',
+  ArrowUp: 'forward',
+  KeyS: 'back',
+  ArrowDown: 'back',
+  KeyA: 'left',
+  ArrowLeft: 'left',
+  KeyD: 'right',
+  ArrowRight: 'right',
+  Space: 'brake',
+};
+const reset = (game) => {
+  Object.assign(game.input, newInputs());
+  game.s.dragging = false;
+};
+class Boundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.fail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+function Control({ title, onClick, children, ...rest }) {
+  return (
+    <button type="button" aria-label={title} title={title} className="circle" onClick={onClick} {...rest}>
+      {children}
+    </button>
+  );
+}
+function Pad({ game }) {
+  function hold(key, title, icon) {
+    const up = () => {
+      game.input[key] = false;
+    };
+    return (
+      <button
+        type="button"
+        aria-label={title}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          game.input[key] = true;
+        }}
+        onLostPointerCapture={up}
+        onPointerCancel={up}
+        onPointerUp={up}
+      >
+        {icon}
+      </button>
+    );
+  }
+  return (
+    <div className="pad">
+      <div>
+        {hold('left', 'Steer left', <ChevronLeft />)}
+        {hold('right', 'Steer right', <ChevronRight />)}
+      </div>
+      <div>
+        {hold(
+          'back',
+          game.s.mode === 'bike' ? 'Slow down' : 'Reverse',
+          <ArrowLeft style={{ transform: 'rotate(-90deg)' }} />,
+        )}
+        {hold('brake', 'Brake', <Pause size={17} />)}
+        {hold('forward', 'Move forward', <ChevronsUp />)}
+      </div>
+    </div>
+  );
+}
+function Instructions({ close }) {
+  return (
+    <section className="manual paper" aria-label="Garden controls">
+      <button className="ink-link" onClick={close}>
+        <ArrowLeft /> Back
+      </button>
+      <h1>Getting around</h1>
+      <p>
+        Take a bicycle through the gate or walk. Follow a route on the map, or choose a stop and go straight
+        there. The portfolio links are always available.
+      </p>
+      <dl>
+        <dt>W / ↑</dt>
+        <dd>Walk, pedal or row forward</dd>
+        <dt>S / ↓</dt>
+        <dd>Slow the bicycle, walk or row backwards</dd>
+        <dt>A D / ← →</dt>
+        <dd>Turn left or right</dd>
+        <dt>Drag</dt>
+        <dd>Look around. Drag sideways to turn on foot.</dd>
+        <dt>+ / − or scroll</dt>
+        <dd>Adjust cycling or rowing speed</dd>
+        <dt>Space</dt>
+        <dd>Brake</dd>
+        <dt>B</dt>
+        <dd>Park or get a bicycle</dd>
+        <dt>E</dt>
+        <dd>Explore a display, board or go ashore</dd>
+        <dt>M / Esc</dt>
+        <dd>Map / pause or return</dd>
+      </dl>
+      <p>
+        On touchscreens, hold the arrows to move and steer. Row up to any of the four timber landings to go
+        ashore. Choose a landing on the map for an assisted crossing.
+      </p>
+      <button className="pill dark" onClick={close}>
+        Got it <ArrowRight />
+      </button>
+    </section>
+  );
+}
+function newGame() {
+  return {
+    s: startState(),
+    input: newInputs(),
+    intro: true,
+    active: false,
+    names: true,
+    reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    clear: () => true,
+  };
+}
+export default function Garden() {
+  const [game] = useState(newGame),
+    s = game.s;
+  const [hud, report] = useState(() => instrument(s));
+  const [page, showPage] = useState(pageId),
+    [panel, showPanel] = useState('');
+  const [started, start] = useState(false),
+    [ready, setReady] = useState(false),
+    [failed, setFailed] = useState(false);
+  const [sound, audio] = useState(false),
+    [names, showNames] = useState(true);
+  const [selection, select] = useState('about');
+  const [slide, changeSlide] = useState(0),
+    [hidden, hide] = useState(document.hidden);
+  const sceneRef = useRef(null),
+    trigger = useRef(null),
+    pointer = useRef(null);
+  const focus = s.focus;
+  const stopped = Boolean(page || panel || hidden);
+  const walking = hud.mode === 'walk',
+    afloat = hud.mode === 'boat';
+  const Mode = iconFor[hud.mode];
+  const interact = () => {
+    const p = nearby(s);
+    if (!p) return;
+    if (p.kind === 'dock') {
+      if (s.mode === 'boat') land(s, p);
+      else launch(s, p);
+    } else {
+      stopMotion(s);
+      s.trip = null;
+      s.focus = p;
+      s.slide = 0;
+      changeSlide(0);
+      s.yaw = p.yaw;
+      s.x = p.x;
+      s.z = p.z;
+      if (s.mode === 'bike') s.bike = { x: p.x, z: p.z, yaw: p.yaw };
+    }
+    reset(game);
+    report(instrument(s));
+  };
+  const leave = () => {
+    s.focus = null;
+    reset(game);
+    report(instrument(s));
+  };
+  const park = () => {
+    mount(s, game.clear);
+    report(instrument(s));
+  };
+  const change = (n) => {
+    const count = exhibits[s.focus.id]?.images.length || 1;
+    s.slide = (s.slide + n + count) % count;
+    changeSlide(s.slide);
+  };
+  function enter(mode) {
+    if (!ready) return;
+    visit(s, entrance, mode);
+    start(true);
+    report(instrument(s));
+    reset(game);
+    sceneRef.current?.focus();
+  }
+  function menu(id) {
+    reset(game);
+    showPanel(panel === id ? '' : id);
+    if (id === 'map')
+      select(
+        s.trip?.point.id ||
+          (s.mode === 'boat' ? docks.find((d) => d.id !== s.lastDock).id : nearby(s)?.id || 'about'),
+      );
+  }
+  function go(p, action) {
+    if (!ready) return;
+    if (s.focus) leave();
+    if (action === 'go') destination(s, p);
+    else {
+      if (!started) visit(s, entrance, 'bike');
+      stopMotion(s);
+      setTrip(s, p);
+      s.auto = action === 'cross';
+      if (s.mode !== 'boat' && s.trip.line.length > 1) {
+        const next = s.trip.line.find((t) => Math.hypot(t.x - s.x, t.z - s.z) > 3);
+        if (next) s.yaw = heading(s, next);
+      }
+    }
+    start(true);
+    showPanel('');
+    reset(game);
+    report(instrument(s));
+    sceneRef.current?.focus();
+  }
+  Object.assign(game, {
+    active: started && !stopped,
+    intro: !started,
+    names,
+    report,
+    ready: () => setReady(true),
+    failed: () => setFailed(true),
+  });
+  const back = () => {
+    if (page) {
+      if (window.history.state?.garden) window.history.back();
+      else window.location.hash = 'home';
+    } else if (panel) showPanel('');
+    else if (focus) leave();
+    else if (started) menu('pause');
+  };
+  trigger.current = (e, down) => {
+    if (e.metaKey || e.altKey || e.ctrlKey) return;
+    if (e.code === 'Escape' && down) {
+      back();
+      return;
+    }
+    if (page || failed || !ready) return;
+    if (!e.repeat && down && e.code === 'KeyM') {
+      menu('map');
+      return;
+    }
+    if (!e.repeat && down && e.key === '?') {
+      menu('help');
+      return;
+    }
+    if (stopped) return;
+    if (!started) {
+      if (down && keys[e.code] && e.code !== 'Space') {
+        e.preventDefault();
+        enter('walk');
+        game.input[keys[e.code]] = true;
+      }
+      return;
+    }
+    if (focus) {
+      if (down && e.code === 'KeyE') leave();
+      if (down && e.code === 'ArrowRight') change(1);
+      if (down && e.code === 'ArrowLeft') change(-1);
+      return;
+    }
+    if (keys[e.code]) {
+      if (
+        e.code === 'Space' &&
+        e.target.matches('button,a') &&
+        e.target.matches(':focus-visible') &&
+        !s.speed
+      )
+        return;
+      e.preventDefault();
+      game.input[keys[e.code]] = down;
+      return;
+    }
+    if (down) {
+      if (['Equal', 'NumpadAdd'].includes(e.code)) game.input.pace++;
+      if (['Minus', 'NumpadSubtract'].includes(e.code)) game.input.pace--;
+      if (!e.repeat && e.code === 'KeyE') interact();
+      if (!e.repeat && e.code === 'KeyB') park();
+    }
+  };
+  useEffect(() => {
+    const key = (e) => trigger.current(e, e.type === 'keydown');
+    const hash = () => {
+      reset(game);
+      showPage(pageId());
+      showPanel('');
+    };
+    const blur = () => {
+      reset(game);
+      pointer.current = null;
+      stopMotion(s);
+    };
+    const visible = () => {
+      blur();
+      hide(document.hidden);
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('keyup', key);
+    window.addEventListener('hashchange', hash);
+    window.addEventListener('popstate', hash);
+    window.addEventListener('blur', blur);
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('keyup', key);
+      window.removeEventListener('hashchange', hash);
+      window.removeEventListener('popstate', hash);
+      window.removeEventListener('blur', blur);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [game, s]);
+  useEffect(() => {
+    if (!sound || hidden || page) return;
+    return ambience(s);
+  }, [sound, hidden, page, s]);
+  const open = (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    const id = a.hash.slice(1);
+    if (id === 'home') {
+      showPage('');
+      showPanel('');
+      if (ready) go(entrance, 'go');
+    }
+    if (a.hash !== window.location.hash) window.history.pushState({ garden: true }, '', a.hash);
+    reset(game);
+    showPage(pageId());
+    showPanel('');
+  };
+  const down = (e) => {
+    if (!ready || stopped || pointer.current) return;
+    pointer.current = { x: e.clientX, y: e.clientY, id: e.pointerId, travel: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    s.dragging = true;
+  };
+  const drag = (e) => {
+    const pos = pointer.current;
+    if (!pos || pos.id !== e.pointerId) return;
+    const dx = e.clientX - pos.x,
+      dy = e.clientY - pos.y;
+    pos.x = e.clientX;
+    pos.y = e.clientY;
+    pos.travel += Math.abs(dx) + Math.abs(dy);
+    if (!started || focus) return;
+    if (walking) s.yaw -= dx * 0.005;
+    else s.look = clamp(s.look - dx * 0.005, -1.52, 1.52);
+    s.pitch = clamp(s.pitch + dy * 0.004, -1.07, 0.89);
+  };
+  const release = (e) => {
+    if (pointer.current?.id !== e.pointerId) return;
+    const click = pointer.current.travel < 7;
+    pointer.current = null;
+    s.dragging = false;
+    if (!click || e.type !== 'pointerup') return;
+    const hit = game.pick?.(e.clientX, e.clientY);
+    if (!started) {
+      if (hit === 'bike') enter('bike');
+      return;
+    }
+    if (focus) {
+      if (hit === focus.id && exhibits[focus.id]) change(1);
+      return;
+    }
+    if (hit === 'bike') {
+      park();
+      return;
+    }
+    const near = nearby(s);
+    if (near && (hit === near.id || (hit === 'boat' && near.kind === 'dock'))) interact();
+  };
+  const status = hud.near;
+  const linkBar = Object.entries(nav).map(([id, name]) => (
+    <a key={id} href={'#' + id}>
+      {name}
+    </a>
+  ));
+  const panelOpen = !!panel || !!page;
+  const work = exhibits[focus?.id];
+  const startText = walking ? 'Get bicycle' : 'Park bicycle';
+  return (
+    <main className="garden" onClick={open} style={{ backgroundImage: 'url(/garden/entrance.jpg)' }}>
+      {!failed && (
+        <div
+          className={'world ' + (ready ? 'visible' : '')}
+          ref={sceneRef}
+          tabIndex={-1}
+          role="region"
+          aria-label="Explore the garden"
+          onPointerDown={down}
+          onPointerMove={drag}
+          onPointerUp={release}
+          onPointerCancel={release}
+          onWheel={(e) => {
+            if (game.active && !focus) game.input.pace -= Math.sign(e.deltaY);
+          }}
+        >
+          <Boundary fail={game.failed}>
+            <Suspense fallback={null}>
+              <Scene game={game} paused={ready && stopped} />
+            </Suspense>
+          </Boundary>
+        </div>
+      )}
+      {!page && !focus && !panel && !failed && (
+        <header className="top">
+          <a href="#home" className="identity" aria-label="Afif Bin Akram, return to entrance">
+            <span className="crest">
+              <Leaf size={24} strokeWidth={1.4} />
+            </span>
+            <span>
+              Afif Bin Akram<small>Creative Developer &amp; Digital Designer</small>
+            </span>
+          </a>
+          <nav>{linkBar}</nav>
+          <div className="tools">
+            <Control title={sound ? 'Mute garden' : 'Garden sounds'} onClick={() => audio(!sound)}>
+              {sound ? <Volume2 /> : <VolumeX />}
+            </Control>
+            <Control title="Controls" onClick={() => menu('help')}>
+              <CircleHelp />
+            </Control>
+            {!failed && (
+              <button className="map-link" onClick={() => menu('map')}>
+                <MapIcon size={18} /> Map
+              </button>
+            )}
+            <Control title="Menu" onClick={() => menu('menu')}>
+              <AlignJustify />
+            </Control>
+          </div>
+        </header>
+      )}
+      {!panelOpen && !failed && (
+        <>
+          {!started ? (
+            <div className="arrival">
+              {!ready ? (
+                <div className="loading" role="status">
+                  <i /> Opening the garden…
+                </div>
+              ) : (
+                <div className="actions">
+                  <button className="pill cream" onClick={() => enter('bike')}>
+                    <Bike />
+                    Ride a bicycle
+                  </button>
+                  <button className="pill veil" onClick={() => enter('walk')}>
+                    <Footprints />
+                    Explore on foot
+                  </button>
+                </div>
+              )}
+              <a href="#projects">
+                View projects <ArrowRight size={16} />
+              </a>
+            </div>
+          ) : focus ? (
+            <div className="display">
+              <button className="leave pill veil" onClick={leave}>
+                <ArrowLeft /> Garden
+              </button>
+              <div className="display-actions">
+                {work && (
+                  <div className="switcher">
+                    <Control title="Previous screenshot" onClick={() => change(-1)}>
+                      <ChevronLeft />
+                    </Control>
+                    {slide + 1} / {work.images.length}
+                    <Control title="Next screenshot" onClick={() => change(1)}>
+                      <ChevronRight />
+                    </Control>
+                  </div>
+                )}
+                <a className="pill cream" href={'#' + focus.id}>
+                  {work ? 'Explore ' + work.title : focus.title}
+                  <ArrowRight />
+                </a>
+              </div>
+            </div>
+          ) : (
+            <>
+              {hud.plant && (
+                <div
+                  className="plant"
+                  style={{ left: 'clamp(90px,' + hud.plant.x + '%,100% - 90px)', top: hud.plant.y + '%' }}
+                >
+                  <Leaf size={14} />
+                  {hud.plant.name}
+                </div>
+              )}
+              {hud.target && (
+                <div className="directions">
+                  <ArrowUp style={{ transform: 'rotate(' + (heading(hud, hud.next) - hud.yaw) + 'rad)' }} />
+                  <span>
+                    {hud.target.title} · {hud.remaining} m
+                  </span>
+                  <Control
+                    title="End route"
+                    onClick={() => {
+                      s.trip = null;
+                      s.auto = false;
+                      stopMotion(s);
+                      report(instrument(s));
+                    }}
+                  >
+                    <X />
+                  </Control>
+                </div>
+              )}
+              <div className="instruments">
+                <div className="speed">
+                  <Mode size={21} />
+                  {hud.reverse ? '−' : ''}
+                  {hud.speed} <small>km/h</small>
+                  <Control title="Pause" onClick={() => menu('pause')}>
+                    <Pause />
+                  </Control>
+                </div>
+                {!afloat ? (
+                  <button className="convert" onClick={park}>
+                    {walking ? <Bike /> : <Footprints />}
+                    {startText}
+                    <kbd>B</kbd>
+                  </button>
+                ) : (
+                  <button className="convert" onClick={() => menu('map')}>
+                    <Compass />
+                    Landings<kbd>M</kbd>
+                  </button>
+                )}
+              </div>
+              <div className="context">
+                {status ? (
+                  <button className="pill cream" onClick={interact}>
+                    {status.kind === 'dock' ? <ShipWheel /> : <Leaf />}
+                    {status.kind === 'dock'
+                      ? (afloat ? 'Go ashore' : walking ? 'Board boat' : 'Park & board') +
+                        ' · ' +
+                        status.title
+                      : 'Explore ' + status.title}
+                    <kbd>E</kbd>
+                  </button>
+                ) : hud.message ? (
+                  <div role="status" className="toast">
+                    {hud.message}
+                  </div>
+                ) : (
+                  <div className="hints">
+                    <kbd>W S</kbd>
+                    {afloat ? 'Row' : walking ? 'Walk' : 'Speed'} <kbd>A D</kbd> Turn{' '}
+                    <span>Drag to look</span>
+                  </div>
+                )}
+              </div>
+              <MiniMap hud={hud} open={() => menu('map')} />
+              <Pad game={game} />
+            </>
+          )}
+        </>
+      )}
+      {panel === 'map' && (
+        <GuideMap
+          hud={hud}
+          selected={selection}
+          select={select}
+          go={go}
+          ready={ready && !failed}
+          close={() => menu('map')}
+        />
+      )}
+      {panel === 'help' && <Instructions close={() => menu('help')} />}
+      {(panel === 'menu' || panel === 'pause') && (
+        <section className="paper manual menu">
+          <button className="ink-link" onClick={() => showPanel('')}>
+            <Play />
+            {started ? 'Resume' : 'Back to the gate'}
+          </button>
+          <nav>{linkBar}</nav>
+          <button onClick={() => menu('map')}>
+            <MapIcon />
+            Garden map
+          </button>
+          <button onClick={() => menu('help')}>
+            <CircleHelp />
+            Controls
+          </button>
+          <button onClick={() => showNames(!names)}>
+            <Leaf />
+            Plant names · {names ? 'On' : 'Off'}
+          </button>
+          <button onClick={() => audio(!sound)}>
+            <Volume2 />
+            Garden sounds · {sound ? 'On' : 'Off'}
+          </button>
+          {afloat && (
+            <button onClick={() => go(byId[s.lastDock], 'go')}>
+              <Sailboat />
+              Return to landing
+            </button>
+          )}
+          <button onClick={() => go(entrance, 'go')}>
+            <Compass />
+            Return to entrance
+          </button>
+        </section>
+      )}
+      {(page || failed) && (
+        <Portfolio
+          key={page}
+          page={page || 'projects'}
+          back={back}
+          failed={failed}
+          slide={focus?.id === page ? slide : 0}
+        />
+      )}
+    </main>
+  );
+}
