@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Compass, Home, MapPin, Minus, Plus, Route } from 'lucide-react';
 import {
   byId,
@@ -13,10 +13,86 @@ import {
   stops,
 } from './layout';
 import { crossing } from './motion';
+import { captions, exhibits } from './collection';
 
 const points = (ps) => ps.map((p) => p.x.toFixed(2) + ',' + p.z.toFixed(2)).join(' ');
 const ink = { work: '#a34c2c', dock: '#136778', garden: '#48673c', landmark: '#283f32' };
 const groups = { Portfolio: stops, 'Boat landings': docks, Gardens: sights };
+const groupOf = (p) => Object.keys(groups).find((k) => groups[k].includes(p));
+const numberOf = (p) => (p === entrance ? '⌂' : groups[groupOf(p)].indexOf(p) + 1);
+
+// Fit the active loop, visitor and route together. Size text and targets in
+// screen pixels so controls stay usable on small screens and while zooming.
+function mapFrame(width, height, tab, hud, point, track, zoom) {
+  const overview = zoom < 0 || tab === 'Gardens';
+  const rx = overview ? 363 : 136,
+    rz = overview ? 266 : 134;
+  const places = [hud, point, ...track];
+  const xs = places.map((p) => p.x),
+    zs = places.map((p) => p.z);
+  const x0 = Math.min(-rx, ...xs),
+    x1 = Math.max(rx, ...xs);
+  const z0 = Math.min(-rz, ...zs),
+    z1 = Math.max(rz, ...zs);
+  const span = Math.max((x1 - x0) / Math.max(100, width - 78), (z1 - z0) / Math.max(100, height - 58));
+  const magnify = Math.pow(1.65, Math.max(0, zoom));
+  const scale = span / magnify;
+  const left = point.x + ((x1 + x0) / 2 - point.x) / magnify - (scale * width) / 2;
+  const top = point.z + ((z1 + z0) / 2 - point.z) / magnify - (scale * height) / 2;
+  const screen = (p) => [(p.x - left) / scale, (p.z - top) / scale];
+  const inside = (p) => {
+    const [x, y] = screen(p);
+    return x >= 0 && x <= width && y >= 0 && y <= height;
+  };
+  const compact = Math.min(width, height) < 470;
+  const radius = overview && tab === 'Portfolio' && scale > 1.5 ? 6 : compact ? (height < 275 ? 9 : 11) : 13;
+  const pins = [...groups[tab], entrance].filter(inside);
+  const labels = new Map();
+  const blocked = [
+    [width - 124, height - 82, width, height],
+    [width - 105, 0, width, 70],
+    [0, height - 58, compact ? 165 : 195, height],
+    ...[...pins, hud].map((p) => {
+      const [x, y] = screen(p);
+      return [x - radius - 4, y - radius - 4, x + radius + 4, y + radius + 4];
+    }),
+  ];
+  // Try both sides, then above/below. Give the current stop first choice.
+  for (const p of [point, ...pins.filter((t) => t !== point)]) {
+    if (!inside(p) || ((width < 460 || radius < 9) && p !== point)) continue;
+    const [x, y] = screen(p);
+    const half = 7 + p.title.length * 3.85,
+      gap = half + radius + 8;
+    const side = p.x < 0 ? -1 : 1;
+    for (const [dx, dy] of [
+      [gap * side, 0],
+      [-gap * side, 0],
+      [0, -32],
+      [0, 32],
+      [24 * side, -34],
+      [-24 * side, -34],
+      [0, -51],
+    ]) {
+      const a = x + dx - half,
+        b = y + dy - 12,
+        c = x + dx + half,
+        d = y + dy + 12;
+      if (
+        a < 4 ||
+        b < 4 ||
+        c > width - 4 ||
+        d > height - 4 ||
+        blocked.some(([l, t, r, bottom]) => a < r && c > l && b < bottom && d > t)
+      )
+        continue;
+      labels.set(p, { dx, dy });
+      blocked.push([a, b, c, d]);
+      break;
+    }
+  }
+  return { viewBox: [left, top, scale * width, scale * height].join(' '), scale, pins, radius, labels };
+}
+
 const Ground = memo(function Ground() {
   return (
     <g>
@@ -130,15 +206,19 @@ export function MiniMap({ hud, open }) {
           />
         )}
         {destinations.map((p) => (
-          <circle
-            key={p.id}
-            cx={p.x}
-            cy={p.z}
-            r={hud.target === p ? 7 : 4.9}
-            strokeWidth="1.5"
-            stroke="white"
-            fill={ink[p.kind]}
-          />
+          <g key={p.id} transform={'translate(' + p.x + ' ' + p.z + ')'}>
+            <circle
+              r={hud.target === p ? 10 : p.kind === 'work' ? 8 : 5}
+              strokeWidth="1.5"
+              stroke="white"
+              fill={ink[p.kind]}
+            />
+            {p.kind === 'work' && (
+              <text y="3.4" fontSize="10" fontWeight="600" textAnchor="middle" fill="white">
+                {numberOf(p)}
+              </text>
+            )}
+          </g>
         ))}
         <Parking hud={hud} scale={0.74} />
         <Marker hud={hud} size={0.95} />
@@ -153,8 +233,23 @@ export function MiniMap({ hud, open }) {
 export default function GuideMap({ hud, selected, select, go, ready, close }) {
   const p = byId[selected],
     afloat = hud.mode === 'boat';
-  const [zoom, setZoom] = useState(1);
-  const [tab, change] = useState(() => Object.keys(groups).find((k) => groups[k].includes(p)) || 'Portfolio');
+  const [zoom, setZoom] = useState(0);
+  const tab = groupOf(p) || 'Portfolio';
+  const plan = useRef(null),
+    list = useRef(null);
+  const [size, resize] = useState([800, 600]);
+  useLayoutEffect(() => {
+    const element = plan.current;
+    const measure = () => resize([element.clientWidth, element.clientHeight]);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const item = list.current.querySelector('[aria-pressed="true"]');
+    item?.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
   const boat = afloat && p.kind === 'dock';
   const track = useMemo(
     () => (boat ? [hud, ...crossing(hud, p)] : afloat ? [] : [hud, ...route(hud, p)]),
@@ -163,39 +258,33 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
   const length = track.reduce((total, t, i) => (i ? total + distance(track[i - 1], t) : total), 0);
   const choose = (t) => {
     select(t.id);
-    const group = Object.keys(groups).find((k) => groups[k].includes(t));
-    if (group) change(group);
+    if (groupOf(t) !== tab) setZoom(0);
   };
-  const scale = 1 / zoom;
+  const { viewBox, scale, pins, radius, labels } = mapFrame(...size, tab, hud, p, track, zoom);
+  const atStop = !afloat && distance(hud, p) < 2;
   return (
     <section className="atlas paper" aria-label="Garden map">
-      <div className="atlas-plan">
-        <svg
-          viewBox={[
-            p.x * (1 - scale) - 384 * scale,
-            p.z * (1 - scale) - 278 * scale,
-            768 * scale,
-            556 * scale,
-          ].join(' ')}
-        >
+      <div className="atlas-plan" ref={plan}>
+        <svg viewBox={viewBox} aria-label="Select a destination">
           <Ground />
           {track.length > 1 && (
             <polyline
               points={points(track)}
               fill="none"
               stroke="#ac481e"
-              strokeWidth="4"
-              strokeDasharray="6 4"
+              strokeWidth={3.5 * scale}
+              strokeDasharray={7 * scale + ' ' + 4 * scale}
               strokeLinecap="round"
             />
           )}
-          {destinations.map((t, i) => {
-            const active = t === p,
-              highlight = active || groups[tab].includes(t);
+          {pins.map((t) => {
+            const active = t === p;
+            const label = labels.get(t);
             return (
               <g
                 key={t.id}
-                transform={'translate(' + t.x + ' ' + t.z + ') scale(' + Math.max(0.7, scale) + ')'}
+                transform={'translate(' + t.x + ' ' + t.z + ') scale(' + scale + ')'}
+                aria-pressed={active}
                 onClick={() => choose(t)}
                 className="pin"
                 role="button"
@@ -209,28 +298,49 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
                 }}
               >
                 <title>{t.title}</title>
-                <circle
-                  r={active ? 19 : highlight ? 13 : 8}
-                  fill={ink[t.kind]}
-                  stroke="#fffbe7"
-                  strokeWidth={active ? 4 : 2}
-                />
-                {highlight && (
-                  <text y="5" fontSize="14" fill="white" textAnchor="middle">
-                    {i ? groups[Object.keys(groups).find((k) => groups[k].includes(t))].indexOf(t) + 1 : '⌂'}
+                {label?.dy < -32 && (
+                  <line x2={label.dx} y2={label.dy} stroke={ink[t.kind]} strokeWidth="1.5" />
+                )}
+                <circle r={Math.min(19, radius + 6)} fill="transparent" stroke="none" />
+                {active && <circle r={radius + 4} stroke={ink[t.kind]} strokeWidth="2" fill="white" />}
+                <circle r={radius} fill={ink[t.kind]} stroke="#fffbe7" strokeWidth={active ? 0 : 1.7} />
+                <text
+                  y={radius < 9 ? 2.8 : 4}
+                  fontSize={radius < 9 ? 8 : 12}
+                  fill="white"
+                  textAnchor="middle"
+                >
+                  {numberOf(t)}
+                </text>
+                {label && (
+                  <text x={label.dx} y={label.dy + 4.5} className="pin-label" textAnchor="middle">
+                    {t.title}
                   </text>
                 )}
               </g>
             );
           })}
-          <Parking hud={hud} scale={0.83 * scale} />
-          <Marker hud={hud} size={1.45 * scale} />
+          {tab === 'Gardens' && <Parking hud={hud} scale={0.85 * scale} />}
+          <Marker hud={hud} size={1.18 * scale} />
         </svg>
+        <div className="map-key">
+          <span>➤</span> You{' '}
+          {track.length > 1 && (
+            <>
+              <i />
+              Route
+            </>
+          )}
+        </div>
         <div className="mapzoom">
-          <button onClick={() => setZoom(Math.max(1, zoom - 1))} aria-label="Zoom out">
+          <button
+            disabled={zoom <= (tab === 'Gardens' ? 0 : -1)}
+            onClick={() => setZoom(zoom - 1)}
+            aria-label="Zoom out"
+          >
             <Minus />
           </button>
-          <button onClick={() => setZoom(Math.min(4, zoom + 1))} aria-label="Zoom in">
+          <button disabled={zoom >= 3} onClick={() => setZoom(zoom + 1)} aria-label="Zoom in">
             <Plus />
           </button>
         </div>
@@ -249,18 +359,19 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
           </button>
         </div>
         <h1>Garden map</h1>
-        <div className="tabs">
+        <div className="tabs" role="group" aria-label="Map destinations">
           {Object.keys(groups).map((k) => (
             <button key={k} aria-pressed={k === tab} onClick={() => choose(groups[k][0])}>
               {k}
             </button>
           ))}
         </div>
-        <div className="list">
+        <div className="list" ref={list} aria-label={tab}>
           {groups[tab].map((place, i) => (
             <button key={place.id} aria-pressed={place === p} onClick={() => choose(place)}>
               <span style={{ background: ink[place.kind] }}>{i + 1}</span>
               {place.title}
+              {exhibits[place.id] && <small>{place.id === 'craftedweb' ? 'Studio' : 'Project'}</small>}
               <ArrowRight size={16} />
             </button>
           ))}
@@ -270,12 +381,15 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
             <MapPin size={19} />
             {p.title}
           </strong>
-          <small>
-            {!ready
-              ? 'Preparing the garden…'
-              : track.length
-                ? Math.round(length) + ' m' + (boat ? ' by water' : ' by path')
-                : 'Go ashore to follow a path'}
+          <small aria-live="polite">
+            {captions[p.id] && captions[p.id] + ' · '}
+            {atStop
+              ? 'You’re here'
+              : !ready
+                ? 'Preparing the garden…'
+                : track.length
+                  ? Math.round(length) + ' m' + (boat ? ' by water' : ' by path')
+                  : 'Go ashore to follow a path'}
           </small>
           <div>
             {(!afloat || boat) && (

@@ -713,6 +713,50 @@ function plantGarden(layout) {
       add(type, x, 0, z, 0.8 + rand() * 0.42);
     }
   }
+  // Long, uneven colonies flank each launch and run into the quieter
+  // shallows. Leave an open channel down the middle of each crossing.
+  function drift(x, z, yaw, type, count, width) {
+    const sideX = Math.cos(yaw),
+      sideZ = Math.sin(yaw);
+    const phase = rand() * TAU;
+    for (let i = 0; i < count; i++) {
+      const a = phase + GOLDEN_ANGLE * i,
+        radius = Math.sqrt(i) * 0.45;
+      const along = (Math.sin(a) * radius) / width + rand() * 0.22;
+      const across = Math.cos(a) * radius * width + Math.sin(along * 1.45) * 0.36;
+      const px = x + sideX * across + sideZ * along;
+      const pz = z + sideZ * across - sideX * along;
+      if (layout.shoreDistance(px, pz) > -1.3) continue;
+      add(type, px, 0, pz, 0.86 + rand() * 0.42);
+    }
+  }
+  for (const [index, d] of layout.docks.entries()) {
+    const yaw = d.boatYaw;
+    const border = (offset, forward, type, count) =>
+      drift(
+        d.boatX + Math.cos(yaw) * offset + Math.sin(yaw) * forward,
+        d.boatZ + Math.sin(yaw) * offset - Math.cos(yaw) * forward,
+        yaw,
+        type,
+        count,
+        0.58,
+      );
+    border(-2.5, 5.8, 45, 16);
+    border(2.35, 4.9, [43, 42, 44, 43][index], 14);
+    border(3.5, 10.2, 45, 21);
+    border(-3.8, 13, [42, 44, 43, 42][index], 24);
+    border(2.95, 21, [44, 43, 42, 45][index], 18);
+  }
+  for (let i = 0; i < 36; i++) {
+    const p = shore[Math.floor(((i + rand()) * shore.length) / 36)];
+    const scale = 0.46 + rand() * 0.32;
+    const x = p.x * scale,
+      z = p.z * scale;
+    if (Math.abs(x) < 8 || Math.abs(z) < 8) continue;
+    const angle = Math.atan2(x, z) + rand() * 0.5;
+    drift(x, z, angle, choose([42, 43, 44, 45, 45]), 12 + Math.floor(rand() * 24), 1.48);
+    if (i % 2) drift(x + 2.2, z + 2.1, angle, 42, 9, 1);
+  }
   return { bins, labels };
 }
 
@@ -742,12 +786,16 @@ function distantShape(T, capacity) {
   return g;
 }
 
-function swaying(material, clock, mode) {
+function swaying(material, clock, mode, hull) {
   const far = mode === 'distant';
   material.customProgramCacheKey = () => mode;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.plantTime = clock;
     let source = 'uniform float plantTime;\n' + shader.vertexShader;
+    if (hull) {
+      shader.uniforms.hull = hull;
+      source = 'uniform vec4 hull;\n' + source;
+    }
     if (!far) {
       // Translucent edges and the radial veins on the petal atlas tile.
       shader.fragmentShader = shader.fragmentShader.replace(
@@ -796,7 +844,13 @@ function swaying(material, clock, mode) {
           ? `
         float swash=.014*sin(root.x*1.2-root.y*.7+plantTime*1.8)
                     +.009*sin(-root.y*3.-plantTime*2.1);
-        transformed.y+=swash/max(.5,instanceMatrix[1].y);
+        // The bow pushes pads down under the hull and they resurface
+        // behind the stern. Keep the displacement in metres across sizes.
+        vec2 relative=root-hull.xy;
+        float closest=clamp(dot(relative,hull.zw),-1.54,1.54);
+        float clearance=length(relative-closest*hull.zw);
+        float press=1.-smoothstep(.72,1.4,clearance);
+        transformed.y+=(swash-.88*press)/max(.5,instanceMatrix[1].y);
       `
           : ''
       }
@@ -815,7 +869,8 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
     emissive: 0x090906,
   };
   const detail = swaying(new T.MeshLambertMaterial(leafOptions), clock, 'land');
-  const pond = swaying(new T.MeshLambertMaterial(leafOptions), clock, 'water');
+  const hull = { value: new T.Vector4() };
+  const pond = swaying(new T.MeshLambertMaterial(leafOptions), clock, 'water', hull);
   const distant = swaying(
     new T.MeshBasicMaterial({ side: T.DoubleSide, map: distanceMap, alphaTest: 0.23 }),
     clock,
@@ -853,6 +908,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
       cost = g.index.count / 3;
     const range = (water ? 7.9 : Math.min(3.8, Math.max(2.45, 115 / Math.sqrt(cost)))) * (compact ? 0.89 : 1);
     const model = batch(g, water ? pond : detail, compact ? 290 : 480);
+    if (water) model.layers.enable(1);
     return { model, w, h, center, range, water };
   });
   const reach = compact ? 69 : 92;
@@ -926,7 +982,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
     distant.dispose();
     pond.dispose();
   }
-  return { paint, dispose };
+  return { paint, dispose, hull };
 }
 
 export function createBotany(THREE, scene, layout) {
@@ -968,6 +1024,8 @@ export function createBotany(THREE, scene, layout) {
   let lastSlope = Infinity;
   function update(time, player, camera) {
     clock.value = time;
+    const boat = player.boat;
+    if (boat && batches) batches.hull.value.set(boat.x, boat.z, Math.sin(boat.yaw), -Math.cos(boat.yaw));
     const angle = camera ? -camera.rotation.y : (player.yaw || 0) + (player.look || 0);
     const px = camera?.position.x ?? player.x,
       pz = camera?.position.z ?? player.z;

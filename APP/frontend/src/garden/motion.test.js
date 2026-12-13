@@ -71,6 +71,35 @@ test('manual steering cancels assistance and stays in the boat', () => {
   expect(s.mode).toBe('boat');
   expect(s.yaw).toBeGreaterThan(0.5);
 });
+test('the oar phase never changes camera travel, including in reverse', () => {
+  const a = startState(),
+    b = startState();
+  launch(a, docks[0]);
+  launch(b, docks[0]);
+  b.stroke = Math.PI;
+  for (const keys of [{ forward: true }, { right: true }, { back: true }, { brake: true }]) {
+    drive(a, 2, keys);
+    drive(b, 2, keys);
+    expect(a.boat).toEqual(b.boat);
+    expect(a.boat).toEqual({ x: a.x, z: a.z, yaw: a.yaw });
+    expect(a.speed).toEqual(b.speed);
+    expect(a.pitch).toBe(0);
+    expect(a.look).toBe(0);
+  }
+});
+test.each([30, 60, 120])('steady rowing has no periodic speed dips at %i fps', (fps) => {
+  const s = startState();
+  launch(s, docks[0]);
+  const input = { ...newInputs(), forward: true };
+  for (let i = 0; i < fps * 8; i++) {
+    const previous = s.speed;
+    const n = Math.ceil(1 / fps / 0.022);
+    for (let j = 0; j < n; j++) step(s, input, 1 / (fps * n), free);
+    expect(s.speed).toBeGreaterThanOrEqual(previous);
+    expect(s.yaw).toBeCloseTo(docks[0].boatYaw, 8);
+  }
+  expect(s.speed).toBeGreaterThan(3.4);
+});
 test('visiting a stop never opens an exhibit or changes it into a popup', () => {
   const s = startState();
   for (const p of stops) {

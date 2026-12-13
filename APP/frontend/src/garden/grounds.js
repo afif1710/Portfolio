@@ -104,6 +104,7 @@ function ground(scene, mat) {
   t.computeVertexNormals();
   const field = new T.Mesh(t, mat.grass);
   field.receiveShadow = true;
+  field.layers.enable(1);
   scene.add(field);
   const strips = { brick: [], gravel: [] };
   for (const { line, width, type } of layout.paths) {
@@ -275,6 +276,7 @@ function shoreStones(scene, material) {
       stones.setColorAt(stones.count++, hue.setScalar(0.53 + rand() * 0.67));
     }
   }
+  stones.layers.enable(1);
   stones.castShadow = true;
   stones.receiveShadow = true;
   scene.add(stones);
@@ -319,10 +321,10 @@ const waterShader = {
       float edge=abs(local.x)-.62-max(0.,rear)*.34;
       float wake=exp(-abs(edge)*2.6)*smoothstep(-.9,1.,rear)*(1.-smoothstep(2.,9.,rear))*clamp(abs(boat.w)*.6,0.,1.);
       wave+=vec2(.065*cos(p.y*6.+clock*1.5),.038*sin(p.x*7.+p.y*2.-clock*1.7));
-      wave+=wake*vec2(.73,.51)*cos(edge*12.-clock*3.);
-      vec3 n=normalize(vec3(wave.x*.32,1.,wave.y*.28));
+      wave+=wake*vec2(.48,.38)*cos(edge*12.-clock*3.);
+      vec3 n=normalize(vec3(wave.x*.24,1.,wave.y*.22));
       float edgeLight=pow(1.-clamp(dot(v,n),0.,1.),3.);
-      vec2 uv=mirror.xy/max(.001,mirror.w)+wave*vec2(.023,.036);
+      vec2 uv=mirror.xy/max(.001,mirror.w)+wave*vec2(.017,.023);
       vec3 image=texture2D(tDiffuse,clamp(uv,.001,.999)).rgb;
       image=mix(vec3(.29,.4,.40),image,reflection);
       float spec=pow(max(dot(reflect(-normalize(vec3(-.70,1.,-.55)),n),v),0.),240.);
@@ -357,13 +359,18 @@ export function makeGrounds(scene, mat, gl) {
   sun.shadow.normalBias = 0.024;
   sun.shadow.radius = 2;
   scene.add(ambience, sun, sun.target);
+  ambience.layers.enable(1);
+  sun.layers.enable(1);
   const water = new Reflector(new T.PlaneGeometry(218, 165, 86, 64), {
     shader: waterShader,
-    textureWidth: mobile ? 384 : 640,
-    textureHeight: mobile ? 256 : 384,
+    textureWidth: mobile ? 320 : 512,
+    textureHeight: mobile ? 192 : 320,
     multisample: 0,
     clipBias: 0.001,
   });
+  // The mirror sees the banks, canopy and piers. Skip the hull, fish,
+  // ground cover and tiny details that break up at reflection resolution.
+  water.camera.layers.set(1);
   water.rotation.x = -Math.PI / 2;
   const uniforms = water.material.uniforms;
   uniforms.waveMap.value = mat.maps['gravel-n'];
@@ -388,11 +395,27 @@ export function makeGrounds(scene, mat, gl) {
   scene.add(water);
   return {
     field,
+    prepareMirror() {
+      if (!supported) return;
+      // The mirror renders linear colour, so it has its own set of shader
+      // programs. Collect references without reparenting any scene objects.
+      const reflected = new T.Group();
+      scene.traverse((object) => {
+        if (object.isMesh && object.layers.test(water.camera.layers)) reflected.children.push(object);
+      });
+      const target = gl.getRenderTarget();
+      try {
+        gl.setRenderTarget(water.getRenderTarget());
+        gl.compile(reflected, water.camera, scene);
+      } finally {
+        gl.setRenderTarget(target);
+      }
+    },
     update(time, s, economy, camera) {
       if (camera) cull(camera);
       const bank = shoreDistance(s.x, s.z);
       now = time;
-      interval = (economy ? 0.24 : 0.11) * clamp(1 + bank / 30, 1, 5);
+      interval = s.mode === 'boat' || bank < 12 ? 0 : (economy ? 0.24 : 0.11) * clamp(1 + bank / 30, 1, 5);
       uniforms.clock.value = time;
       uniforms.boat.value.set(s.boat.x, s.boat.z, s.boat.yaw, s.mode === 'boat' ? s.speed : 0);
       water.visible = bank < 145;
@@ -400,8 +423,10 @@ export function makeGrounds(scene, mat, gl) {
         moveCamera = true;
         previousLook = s.yaw + s.look;
       }
-      const dx = Math.round(s.x / 6) * 6,
-        dz = Math.round(s.z / 6) * 6;
+      // Only props use the local shadow map. Use a stable projection until
+      // the visitor moves out of its central region.
+      const dx = Math.round(s.x / 4) * 4,
+        dz = Math.round(s.z / 4) * 4;
       if (
         time - lastShadow > (economy ? 0.6 : 0.28) ||
         sun.target.position.x !== dx ||

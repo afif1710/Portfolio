@@ -40,7 +40,7 @@
 }
 .atlas h1 {
   font-size: 44px;
-  margin: 30px 0 21px;
+  margin: 17px 0 9px;
 }
 .tabs {
   display: flex;
@@ -68,7 +68,7 @@
 }
 .list button {
   width: 100%;
-  padding: 10px 9px;
+  padding: 7px 9px;
   justify-content: flex-start;
   font-size: 14px;
   gap: 13px;
@@ -79,6 +79,7 @@
   background: #e5eadc;
 }
 .list span {
+  flex-shrink: 0;
   width: 23px;
   height: 23px;
   text-align: center;
@@ -109,6 +110,10 @@
   min-height: 44px;
   gap: 7px;
 }
+.itinerary strong {
+  display: flex;
+  align-items: center;
+}
 .itinerary strong svg {
   margin-right: 7px;
 }
@@ -119,10 +124,45 @@
   cursor: pointer;
   font-weight: 600;
 }
-.pin:hover circle,
-.pin:focus circle {
+.pin-label {
+  fill: #173829;
+  font-size: 13px;
+  stroke: #fffce9;
+  stroke-width: 4px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+}
+.pin:hover circle:not(:first-of-type),
+.pin:focus-visible circle:not(:first-of-type) {
   stroke: #f7c672;
   stroke-width: 5;
+}
+.list small {
+  color: #617161;
+  font-size: 11px;
+}
+.map-key {
+  position: absolute;
+  left: clamp(8px, 1.8vw, 24px);
+  bottom: clamp(8px, 2.4vh, 24px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper);
+  border-radius: 24px;
+  padding: 7px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.map-key span {
+  transform: rotate(-75deg);
+  font-size: 16px;
+}
+.map-key i {
+  width: 20px;
+  border-top: 3px dashed #ac481e;
+  margin-left: 9px;
 }
 .mapzoom,
 .north {
@@ -535,6 +575,9 @@
   .atlas aside {
     padding: 11px 18px max(14px, env(safe-area-inset-bottom));
   }
+  .atlas .list button {
+    min-height: 44px;
+  }
   .atlas-head {
     font-size: 13px;
   }
@@ -543,6 +586,21 @@
   }
   .atlas .list {
     margin-block: 3px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start;
+    column-gap: 3px;
+  }
+  .atlas .list button {
+    gap: 7px;
+    padding: 5px 4px;
+    font-size: 13px;
+    text-align: left;
+    line-height: 1.2;
+  }
+  .atlas .list button small,
+  .atlas .list button svg {
+    display: none;
   }
   .itinerary {
     padding-top: 8px;

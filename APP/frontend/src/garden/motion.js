@@ -169,12 +169,13 @@ function boatPose(s, input, dt, thrust, turn) {
   if (thrust || input.brake) s.cruise = 0;
   if (input.pace) s.cruise = clamp((s.cruise || s.speed) + input.pace * 0.42, -1.55, 3.55);
   const effort = thrust || (s.cruise ? clamp((s.cruise - s.speed) * 2, -1, 1) : 0);
-  s.rowing = input.brake ? 0 : Math.sign(effort);
+  s.rowing = input.brake ? 0 : effort;
   s.steer = damp(s.steer, turn, 4.5, dt);
   s.yaw += s.steer * (0.87 - Math.abs(s.speed) * 0.055) * dt;
-  if (s.rowing || Math.abs(s.steer) > 0.12) s.stroke += dt * (3.3 + 0.45 * Math.abs(s.speed));
-  const drive = 0.8 + 0.48 * Math.sin(s.stroke);
-  s.speed += dt * (effort * 1.85 * drive - s.speed * (0.155 + 0.074 * Math.abs(s.speed)));
+  if (s.rowing || Math.abs(s.steer) > 0.12) s.stroke += dt * (2.45 + 0.29 * Math.abs(s.speed));
+  // Average thrust across a stroke. Leave the cadence to the oars so
+  // the visitor never surges forward and back with their animation.
+  s.speed += dt * ((input.brake ? 0 : effort * 1.48) - s.speed * (0.155 + 0.074 * Math.abs(s.speed)));
   s.speed = clamp(s.speed, -1.65, 3.65);
   if (input.brake) s.speed = damp(s.speed, 0, 3, dt);
   if (Math.abs(s.speed) < 0.02 && !effort) s.speed = 0;

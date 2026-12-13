@@ -980,6 +980,11 @@ export function createCraft(THREE, scene, layout) {
   const farBike = distantBike(root, shop.batch);
   const { boat, oars, farBoat } = buildBoat(THREE, root, shop.batch);
   shop.release();
+  // A moving hull casting into an intermittently refreshed shadow map
+  // leaves a sliding silhouette across the seats and oars.
+  boat.traverse((object) => {
+    object.castShadow = false;
+  });
   const fish = buildShoals(THREE, root, layout);
   let previous = null,
     wheelAngle = 0,
@@ -1033,15 +1038,12 @@ export function createCraft(THREE, scene, layout) {
     const response = 1 - Math.exp(-dt * 5);
     if (input) gear += (Math.sign(input) - gear) * response;
     activity += (Math.abs(input) - activity) * response;
-    boat.position.set(
-      mooring.x,
-      0.008 * Math.sin(time * 1.5) + activity * 0.006 * Math.sin(phase),
-      mooring.z,
-    );
+    // Only a moored boat rocks independently of the visitor's viewpoint.
+    boat.position.set(mooring.x, afloat ? 0 : 0.008 * Math.sin(time * 1.5), mooring.z);
     boat.rotation.set(
-      0.005 * Math.cos(time * 1.26) + activity * 0.008 * Math.cos(phase),
+      afloat ? 0 : 0.005 * Math.cos(time * 1.26),
       -mooring.yaw,
-      0.009 * Math.sin(time * 1.73) + 0.004 * Math.sin(time * 0.81),
+      afloat ? 0 : 0.009 * Math.sin(time * 1.73) + 0.004 * Math.sin(time * 0.81),
       'YXZ',
     );
     detail(boat, farBoat, state, 32, 128);
@@ -1053,7 +1055,7 @@ export function createCraft(THREE, scene, layout) {
       const turn = afloat ? state.steer * s : 0;
       const effort = (activity * (gear - turn * 0.36) - (1 - activity) * turn) * (1 - oar.stowed);
       const working = Math.min(1, Math.abs(effort));
-      const swing = -effort * 0.42 * Math.cos(phase);
+      const swing = -effort * 0.37 * Math.cos(phase);
       const gather = 0.29 + oar.stowed * 1.23;
       const dip = 0.104 - oar.stowed * 0.086 + working * (0.094 + 0.175 * Math.sin(phase));
       oar.joint.rotation.set(0, -s * (gather * (1 - working) + swing), -s * dip, 'YXZ');

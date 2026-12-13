@@ -1,3 +1,4 @@
+import { bakeCanopy } from './sunlight';
 import { blendLevels, makeRanges, upload, viewSlope } from './foliage';
 const ASSETS = '/garden/trees/';
 const TURN = Math.PI * 2;
@@ -594,11 +595,14 @@ export function createTrees(T, scene, layout, compact = false) {
     fruitColor = new T.Color();
   let harvest, fruitPoints;
 
-  function batch(geometry, material, count, shadows) {
+  let canopy;
+  function batch(geometry, material, count, detail) {
     const mesh = new T.InstancedMesh(geometry, material, count);
     mesh.count = 0;
-    mesh.castShadow = shadows;
-    mesh.receiveShadow = shadows && material !== materials.foliage;
+    // Keep the shader variant the same before and after the first visible instance.
+    mesh.setColorAt(0, fruitColor);
+    mesh.layers.enable(1);
+    mesh.receiveShadow = detail && material !== materials.foliage;
     if (material !== fruitSurface) mesh.ranges = makeRanges(T, mesh, count);
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -693,6 +697,7 @@ export function createTrees(T, scene, layout, compact = false) {
     }
   }
   function dispose() {
+    canopy?.dispose();
     scene.remove(root);
     for (const mesh of root.children) {
       mesh.geometry.dispose();
@@ -713,6 +718,9 @@ export function createTrees(T, scene, layout, compact = false) {
     labels,
     colliders,
     dispose,
+    bakeShade(gl) {
+      canopy = bakeCanopy(gl, scene, layers, placements, materials.foliage.map, compact);
+    },
     shadeGround: (field) => shadeGround(field, placements),
   };
 }

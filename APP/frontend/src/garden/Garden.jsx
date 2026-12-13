@@ -36,6 +36,7 @@ import {
   visit,
 } from './motion';
 import { exhibits } from './collection';
+import profile from '../data/profile.json';
 import GuideMap, { MiniMap } from './GuideMap';
 import Portfolio from './Portfolio';
 import { ambience } from './sound';
@@ -524,6 +525,9 @@ export default function Garden() {
               <button className="leave pill veil" onClick={leave}>
                 <ArrowLeft /> Garden
               </button>
+              <button className="leave display-map pill veil" onClick={() => menu('map')}>
+                <MapIcon size={18} /> Map
+              </button>
               <div className="display-actions">
                 {work && (
                   <div className="switcher">
@@ -536,10 +540,21 @@ export default function Garden() {
                     </Control>
                   </div>
                 )}
-                <a className="pill cream" href={'#' + focus.id}>
-                  {work ? 'Explore ' + work.title : focus.title}
-                  <ArrowRight />
-                </a>
+                {focus.id === 'cv' ? (
+                  <>
+                    <a className="pill cream" href={profile.resume} target="_blank" rel="noopener noreferrer">
+                      View CV <ArrowRight />
+                    </a>
+                    <a className="pill veil" href={profile.resume} download>
+                      Download PDF
+                    </a>
+                  </>
+                ) : (
+                  <a className="pill cream" href={'#' + (focus.id === 'skills' ? 'about' : focus.id)}>
+                    {work ? 'Explore ' + work.title : focus.id === 'skills' ? 'More about me' : focus.title}
+                    <ArrowRight />
+                  </a>
+                )}
               </div>
             </div>
           ) : (

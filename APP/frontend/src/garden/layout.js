@@ -79,14 +79,16 @@ for (let spoke = 0; spoke < 32; spoke += 4) {
 }
 const anchors = [
   ['about', 'About me', 31],
+  ['cv', 'CV', 2.5],
+  ['skills', 'Skills', 27],
+  ['experience', 'Experience', 4.5],
+  ['contact', 'Contact', 1],
   ['typehue', 'TypeHue', 29],
   ['algosort', 'AlgoSort', 25],
   ['billdesk', 'BillDesk', 21],
   ['calchub', 'CalcHub', 15],
   ['prompt-to-layout', 'Prompt to Layout', 11],
   ['craftedweb', 'CraftedWeb Studio', 7],
-  ['experience', 'Experience', 4],
-  ['contact', 'Contact', 1],
 ];
 export const stops = anchors.map(([id, title, i]) => {
   const p = loopNode(0, i),

@@ -498,6 +498,10 @@ kbd {
 .display a {
   pointer-events: auto;
 }
+.display-map.leave {
+  right: var(--pad);
+  left: auto;
+}
 .leave {
   position: absolute;
   top: max(24px, env(safe-area-inset-top));

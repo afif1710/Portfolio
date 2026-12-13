@@ -34,6 +34,8 @@ export const skills = [
 ];
 export const captions = {
   about: 'Afif Bin Akram',
+  cv: 'View or download my résumé',
+  skills: 'Design and development',
   typehue: 'Fonts & colour',
   algosort: 'Algorithms in motion',
   billdesk: 'Time & invoices',

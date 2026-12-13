@@ -40,9 +40,6 @@ function World({ game }) {
   const images = useTexture(files);
   const world = useRef(null);
   useEffect(() => {
-    gl.shadowMap.enabled = true;
-    gl.shadowMap.autoUpdate = false;
-    gl.shadowMap.type = T.PCFSoftShadowMap;
     const compact = window.matchMedia('(pointer: coarse), (max-width: 780px)').matches;
     gl.toneMapping = T.ACESFilmicToneMapping;
     const materials = surfaceMaterials(images),
@@ -80,6 +77,12 @@ function World({ game }) {
     Promise.all([trees.ready, flowers.ready, physics])
       .then(() => {
         if (gone) return;
+        trees.bakeShade(gl);
+        structures.prepareSigns(gl);
+        // Prepare offscreen materials too. Otherwise the first turn toward
+        // a display, the bicycle or the opposite bank can stall mid-stroke.
+        grounds.prepareMirror();
+        gl.compile(scene, camera);
         world.current = {
           trees,
           grounds,
@@ -121,7 +124,7 @@ function World({ game }) {
     };
     // useTexture returns a new array containing the same cached texture references.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game, gl, scene]);
+  }, [game, gl, scene, camera]);
   useFrame((state, delta) => {
     const w = world.current;
     if (!w || document.hidden) return;
@@ -138,7 +141,8 @@ function World({ game }) {
       setDpr(game.resolution);
     }
     const { s, input } = game,
-      dt = Math.min(0.105, delta),
+      // Long rendering stalls mustn't throw the boat through a turn.
+      dt = Math.min(s.mode === 'boat' ? 1 / 24 : 0.105, delta),
       portrait = camera.aspect < 0.83;
     if (game.active) {
       const substeps = Math.ceil(dt / 0.022) || 1;
@@ -149,21 +153,27 @@ function World({ game }) {
     const moving = game.active && !game.reduced;
     const ground = height(s.x, s.z),
       hill = height(s.x + Math.sin(s.yaw), s.z - Math.cos(s.yaw)) - ground;
-    const bob = moving
-      ? boat
-        ? 0.021 * Math.sin(s.time * 2)
-        : bike
+    // The seated view shares the hull's rigid frame. Keep the horizon level
+    // throughout a stroke, including while coasting or turning.
+    const bob =
+      moving && !boat
+        ? bike
           ? (0.009 * Math.sin(s.time * 5) * s.speed) / 6
           : 0.028 * Math.sin(w.walk) * Math.min(1, Math.abs(s.speed))
-      : 0;
+        : 0;
     w.walk += s.speed * dt * 4.8;
     const y = (boat ? 0.98 : ground + (bike ? 1.55 : 1.64)) + (portrait && (bike || boat) ? 0.14 : 0) + bob;
     const back = game.intro ? clamp(4.45 / camera.aspect - 7, 0, 9) : portrait && (bike || boat) ? 0.145 : 0;
     camera.position.set(s.x - Math.sin(s.yaw) * back, y, s.z + Math.cos(s.yaw) * back);
+    // Filter coarse pointer samples while rowing without delaying steering.
+    const easeLook = boat && w.aboard && !game.reduced;
+    w.look = easeLook ? damp(w.look, s.look, 14, dt) : s.look;
+    w.pitch = easeLook ? damp(w.pitch, s.pitch, 14, dt) : s.pitch;
+    w.aboard = boat;
     let pitch = game.intro
       ? 0.085
-      : (boat || bike ? -0.12 : -0.077) + s.pitch + (boat ? 0 : clamp(hill, -0.18, 0.18) * 0.65);
-    let yaw = s.yaw + s.look;
+      : (boat || bike ? -0.12 : -0.077) + w.pitch + (boat ? 0 : clamp(hill, -0.18, 0.18) * 0.65);
+    let yaw = s.yaw + w.look;
     if (s.focus) {
       const p = s.focus;
       w.focus = game.reduced ? 1 : damp(w.focus, 1, 6, dt);
@@ -215,6 +225,8 @@ function World({ game }) {
     w.frames++;
     if (w.elapsed > 1.65) {
       const fps = w.frames / w.elapsed;
+      // Buffer reallocations can interrupt a turn. Recover resolution at rest.
+      const travelling = Math.abs(s.speed) > 0.1 || Math.abs(s.steer) > 0.05 || s.dragging;
       // React quickly to a heavy scene but wait for sustained headroom
       // before reallocating larger buffers. Don't change the planting radii.
       w.fastWindows = fps > 57 ? (w.fastWindows || 0) + 1 : 0;
@@ -222,7 +234,7 @@ function World({ game }) {
         w.dim = true;
         game.resolution = Math.max(w.dpr * 0.72, state.viewport.dpr * clamp(Math.sqrt(fps / 56), 0.8, 0.93));
         setDpr(game.resolution);
-      } else if (w.fastWindows >= 2 && state.viewport.dpr < w.dpr) {
+      } else if (!travelling && w.fastWindows >= 2 && state.viewport.dpr < w.dpr) {
         game.resolution = Math.min(w.dpr, state.viewport.dpr * 1.08);
         w.fastWindows = 0;
         if (game.resolution === w.dpr) w.dim = w.compact;
@@ -238,7 +250,7 @@ function World({ game }) {
 function Scene({ game, paused }) {
   return (
     <Canvas
-      shadows="basic"
+      shadows={{ type: T.PCFSoftShadowMap, autoUpdate: false }}
       frameloop={paused ? 'demand' : 'always'}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       dpr={game.resolution || 1}

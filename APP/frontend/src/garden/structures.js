@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { docks, height, sights, stops } from './layout';
-import { captions, exhibits, portrait } from './collection';
+import { captions, exhibits, portrait, skills } from './collection';
 import profile from '../data/profile.json';
 import experience from '../data/experiences.json';
 
@@ -17,7 +17,18 @@ function letterpress(c, id) {
     c.font = accent ? '600 ' + size + 'px "DM Sans",sans-serif' : '500 ' + size + 'px "EB Garamond",Georgia';
     c.fillText(text, x, y, 1195 - x);
   }
-  if (id === 'experience') {
+  if (id === 'cv') {
+    line('CURRICULUM VITAE', 88, 127, 34, true);
+    line(profile.name, 84, 260, 100);
+    line(profile.headline, 88, 338, 51);
+    c.fillStyle = '#b79960';
+    c.fillRect(88, 405, 1100, 2);
+    line(experience[0].description, 88, 508, 47);
+    line(experience[0].company + '    ·    ' + experience[0].period, 88, 588, 38, true);
+  } else if (id === 'skills') {
+    line('DESIGN & DEVELOPMENT', 88, 127, 34, true);
+    skills.forEach((skill, i) => line(skill, i < 5 ? 88 : 530, 238 + (i % 5) * 89, 50));
+  } else if (id === 'experience') {
     [experience[1], experience[0], experience[2]].forEach((e, i) => {
       line(e.period + '     ' + e.role, 84, 120 + i * 193, 37, true);
       if (e.company) line(e.company, 84, 203 + i * 193, 63);
@@ -115,10 +126,11 @@ export function makeStructures(scene, mat) {
         r,
       });
     }
-    function finish() {
+    function finish(reflect = false) {
       for (const { geo, m, list } of batches.values()) {
         const mesh = new T.InstancedMesh(geo, m, list.length);
         list.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+        if (reflect) mesh.layers.enable(1);
         mesh.castShadow = m !== glass;
         mesh.receiveShadow = true;
         root.add(mesh);
@@ -242,7 +254,7 @@ export function makeStructures(scene, mat) {
       1.72,
       0.376,
     );
-    finish();
+    finish(true);
   });
   stops.forEach((p) => {
     const { shape, sign, solid, finish } = building(p.deskX, height(p.deskX, p.deskZ), p.deskZ, p.yaw, 98);
@@ -287,6 +299,9 @@ export function makeStructures(scene, mat) {
     map.anisotropy = 4;
     map.colorSpace = T.SRGBColorSpace;
     const screen = sign(new T.MeshBasicMaterial({ map, toneMapped: false }), 0, 1.71, 0.076, 2.47, 1.39);
+    // Avoid uploading a blank high-resolution canvas on the first turn
+    // toward each distant desk. Its frame is already visible from the pond.
+    screen.visible = false;
     const panel = {
       p,
       images,
@@ -294,6 +309,7 @@ export function makeStructures(scene, mat) {
       index: -1,
       paint(index) {
         panel.index = index;
+        screen.visible = true;
         letterpress(c, p.id);
         map.needsUpdate = true;
         if (!images.length) return;
@@ -352,6 +368,12 @@ export function makeStructures(scene, mat) {
   return {
     colliders,
     displays,
+    prepareSigns(gl) {
+      const panels = new Set(displays.map(({ screen }) => screen.material));
+      for (const material of mats) {
+        if (!panels.has(material)) gl.initTexture(material.map);
+      }
+    },
     update(s) {
       for (const { root, range } of places)
         root.visible = Math.hypot(root.position.x - s.x, root.position.z - s.z) < range;
