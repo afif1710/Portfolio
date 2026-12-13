@@ -1,3 +1,4 @@
+import { blendLevels, makeRanges, upload, viewSlope } from './foliage';
 const ASSETS = '/garden/trees/';
 const TURN = Math.PI * 2;
 const PHYLLOTAXIS = Math.PI * (3 - Math.sqrt(5));
@@ -109,7 +110,7 @@ function buildTree(T, kind, detail) {
     const tangent = Math.abs(direction.y) > 0.98 ? new V(1, 0, 0) : up.clone();
     const across = direction.clone().cross(tangent).normalize().applyAxisAngle(direction, twist);
     const normal = new V(end.x * 0.3, 0.8 + (end.y / height - 0.55) * 2, end.z * 0.3).normalize();
-    const steps = detail || kind === 'palm' ? 2 : 1;
+    const steps = kind === 'palm' || (detail && width > 1.4) ? 2 : 1;
     for (let row = 0; row <= steps; row++) {
       const t = row / steps;
       const center = start.clone().lerp(end, t);
@@ -127,7 +128,9 @@ function buildTree(T, kind, detail) {
           ((tile % 4) + (side < 0 ? 0.002 : 0.998)) / 4,
           (1 - Math.floor(tile / 4) + 0.002 + 0.996 * t) / 2,
         );
-        const light = (0.69 + 0.31 * t) * (0.8 + (0.25 * end.y) / height);
+        // Self-occlusion around the stem and a lighter, thinner growing tip.
+        const exposed = Math.min(1, Math.hypot(point.x, point.z) / (height * spec.spread));
+        const light = (0.53 + 0.46 * t) * (0.75 + (0.29 * end.y) / height) * (0.74 + 0.29 * exposed);
         leaves.colors.push(color[0] * light, color[1] * light, color[2] * light);
       }
       if (row) {
@@ -346,7 +349,7 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
     bloom: cherry,
     fruit: cherry,
   };
-  const foliage = new T.MeshLambertMaterial({
+  const foliage = new T.MeshBasicMaterial({
     map: texture('branches.webp'),
     alphaTest: 0.36,
     side: T.DoubleSide,
@@ -361,24 +364,41 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
         `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 worldLeaf = (instanceMatrix * vec4(position,1.)).xyz;
-          float wind = dot(worldLeaf.xz, vec2(.31,.14)) - treeClock * 1.08;
-          float bend = sin(wind) * .036 + sin(wind * 1.73 + position.y * 2.12) * .017;
-          transformed.xz += vec2(.96,.44) * bend * min(1.,position.y * .26) * fract(uv.y * 2.);
+          float phase=dot(worldLeaf.xz,vec2(.48,.27))-treeClock*1.28;
+          float tips=fract(uv.y*2.);
+          float gust=.69+.31*sin(phase*.45+worldLeaf.y*.63);
+          float sweep=sin(phase)*.079*gust;
+          float flutter=sin(phase*1.84+worldLeaf.y*2.12)*.026;
+          float bend=min(1.,position.y*.23);
+          transformed.xz+=vec2(.98,.52)*bend*(sweep*(.39+.61*tips)+flutter*tips);
+          transformed.y+=bend*tips*flutter*.65;
+          // Diffuse and transmitted sunlight use the shoot's curved normals.
+          // Evaluating them at the vertices avoids a full light pass for each
+          // overlapping layer of small, cut-out leaves.
+          vec3 crownNormal=normalize(mat3(instanceMatrix)*normal);
+          vec3 light=normalize(vec3(-.77,1.,-.54));
+          float lit=dot(crownNormal,light);
+          vec3 sight=normalize(cameraPosition-worldLeaf);
+          float back=pow(max(dot(-sight,light),0.),5.);
+          float rim=pow(1.-abs(clamp(dot(sight,crownNormal),-1.,1.)),3.);
+          vColor.rgb*=vec3(.62,.71,.68)+vec3(.93,.85,.67)*max(0.,lit)
+            +vec3(.69,.64,.25)*back*(.53+.64*tips)+vec3(.15,.19,.11)*rim;
         #endif`,
       );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\n normal *= faceDirection;',
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `vec3 sunlight = normalize(mat3(viewMatrix) * vec3(-.77,1.,-.54));
-        float scatter = pow(max(0.,dot(-normalize(vViewPosition), sunlight)), 4.);
-        outgoingLight += diffuseColor.rgb * (.11 + scatter * vec3(.62,.52,.19));
-        #include <opaque_fragment>`,
-      );
   };
+  Object.values(wood).forEach((material) => {
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        float root=1.-smoothstep(.1,1.65,position.y);
+        vColor.rgb*=mix(vec3(1.),vec3(.66,.72,.54),root);
+      `,
+      );
+    };
+  });
+  for (const m of new Set([...Object.values(wood), foliage])) blendLevels(m);
   return { wood, foliage };
 }
 
@@ -437,8 +457,8 @@ function plantGarden(T, layout) {
     }
     const y = layout.height(x, z);
     pose.position.set(x, y - 0.04, z);
-    const volume = age * (0.91 + random() * 0.2);
-    pose.scale.set(volume, age, volume * (0.94 + random() * 0.13));
+    const volume = age * (0.87 + random() * 0.29);
+    pose.scale.set(volume, age, volume * (0.84 + random() * 0.34));
     pose.rotation.set((random() - 0.5) * 0.085, random() * TURN, (random() - 0.5) * 0.071);
     pose.updateMatrix();
     const brightness = 0.83 + random() * 0.33;
@@ -566,7 +586,7 @@ export function createTrees(T, scene, layout, compact = false) {
   const materials = treeMaterials(T, clock, loader);
   const texture = loader.load(ASSETS + 'grove.webp');
   texture.colorSpace = T.SRGBColorSpace;
-  const distant = new T.MeshBasicMaterial({ map: texture, alphaTest: 0.35, side: T.DoubleSide });
+  const distant = blendLevels(new T.MeshBasicMaterial({ map: texture, alphaTest: 0.35, side: T.DoubleSide }));
   const { placements, colliders, labels } = plantGarden(T, layout);
   const layers = new Map();
   const fruitSurface = new T.MeshStandardMaterial({ roughness: 0.58 });
@@ -578,7 +598,8 @@ export function createTrees(T, scene, layout, compact = false) {
     const mesh = new T.InstancedMesh(geometry, material, count);
     mesh.count = 0;
     mesh.castShadow = shadows;
-    mesh.receiveShadow = shadows;
+    mesh.receiveShadow = shadows && material !== materials.foliage;
+    if (material !== fruitSurface) mesh.ranges = makeRanges(T, mesh, count);
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     root.add(mesh);
@@ -604,44 +625,55 @@ export function createTrees(T, scene, layout, compact = false) {
 
   let lastX = Infinity,
     lastZ = Infinity,
-    lastHeading = 0,
-    lastLevel;
-  function update(time, player, economy = compact) {
+    lastHeading = Infinity,
+    lastSlope = 0;
+  function update(time, player, camera) {
     clock.value = time;
-    const heading = (player.yaw || 0) + (player.look || 0);
-    const cull = !player.focus && Number.isFinite(player.yaw);
+    const heading = camera ? -camera.rotation.y : player.yaw || 0;
+    const x = camera?.position.x ?? player.x,
+      z = camera?.position.z ?? player.z;
+    const slope = viewSlope(camera);
     if (
-      lastLevel === economy &&
-      (player.x - lastX) ** 2 + (player.z - lastZ) ** 2 < 2.25 &&
-      (cull ? Math.abs(heading - lastHeading) < 0.16 : lastHeading === Infinity)
+      (x - lastX) ** 2 + (z - lastZ) ** 2 < 1 &&
+      Math.abs(heading - lastHeading) < 0.12 &&
+      Math.abs(lastSlope - slope) < 0.06
     )
       return;
-    lastX = player.x;
-    lastLevel = economy;
-    lastZ = player.z;
-    lastHeading = cull ? heading : Infinity;
+    lastX = x;
+    lastZ = z;
+    lastHeading = heading;
+    lastSlope = slope;
     const vx = Math.sin(heading),
       vz = -Math.cos(heading);
     for (const mesh of root.children) mesh.count = 0;
     for (const tree of placements) {
-      const dx = tree.x - player.x,
-        dz = tree.z - player.z;
+      const dx = tree.x - x,
+        dz = tree.z - z;
       const d2 = dx * dx + dz * dz;
       if (d2 > 365 * 365) continue;
-      const farSide = cull && vx * dx + vz * dz < -8;
-      const close = farSide ? 16 : economy ? 22 : 29;
-      const middle = economy ? 52 : 65;
-      const level = d2 < close * close ? 0 : d2 < middle * middle ? 1 : 2;
-      // Keep nearby trees behind the camera for accurate shadows and reflections.
-      if (level && cull && vx * dx + vz * dz < -12 - 0.18 * Math.sqrt(d2)) continue;
-      for (const mesh of layers.get(tree.kind)[level]) {
-        mesh.setMatrixAt(mesh.count, tree.transform);
-        mesh.setColorAt(mesh.count, tree.color);
-        mesh.count++;
+      const dist = Math.sqrt(d2),
+        along = vx * dx + vz * dz;
+      if (dist > 21 && along < dist * slope - tree.radius * 1.8 - 4) continue;
+      // Per-tree ranges stay fixed during a visit. Changing render scale
+      // cannot replace a whole row of trees in a single frame.
+      const shift = Math.sin(tree.x * 1.27 + tree.z * 0.51);
+      const near = (compact ? 13 : 15.5) + shift * 2;
+      const far = (compact ? 40 : 48) + shift * 6;
+      const models = layers.get(tree.kind);
+      function show(level, start, end, fade, finish) {
+        for (const mesh of models[level]) {
+          const i = mesh.count++;
+          mesh.setMatrixAt(i, tree.transform);
+          mesh.setColorAt(i, tree.color);
+          mesh.ranges.setXYZW(i, start, end, fade, finish);
+        }
       }
-      if (tree.fruit && d2 < 16 * 16) {
+      if (dist < near + 6.5) show(0, -2, -1, near, near + 5);
+      if (dist >= near - 1.5 && dist < far + 12.5) show(1, near, near + 5, far, far + 11);
+      if (dist >= far - 1.5) show(2, far, far + 11, 314, 362);
+      if (tree.fruit && d2 < 17 * 17) {
         const { width, height, color } = tree.fruit;
-        fruitPose.scale.set(width, height, width);
+        fruitPose.scale.set(width, height, width).multiplyScalar(Math.min(1, (17 - dist) * 0.22));
         fruitColor.setHex(color);
         for (const point of fruitPoints) {
           fruitPose.position.copy(point).applyMatrix4(tree.transform);
@@ -655,11 +687,9 @@ export function createTrees(T, scene, layout, compact = false) {
     for (const mesh of root.children) {
       mesh.visible = mesh.count > 0;
       if (!mesh.count) continue;
-      for (const attribute of [mesh.instanceMatrix, mesh.instanceColor]) {
-        attribute.clearUpdateRanges();
-        attribute.addUpdateRange(0, mesh.count * attribute.itemSize);
-        attribute.needsUpdate = true;
-      }
+      upload(mesh.instanceMatrix, mesh.count);
+      upload(mesh.instanceColor, mesh.count);
+      if (mesh.ranges) upload(mesh.ranges, mesh.count);
     }
   }
   function dispose() {

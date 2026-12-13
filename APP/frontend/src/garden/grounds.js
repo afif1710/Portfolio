@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { clamp, height, layout, shoreDistance } from './layout';
+import { viewSlope } from './foliage';
 
 export const surfaceFiles = [
   'daylight',
@@ -15,7 +16,6 @@ export const surfaceFiles = [
   'oak',
   'oak-n',
   'rock',
-  'soil',
   'sandstone',
 ];
 export function surfaceMaterials(images) {
@@ -37,10 +37,9 @@ export function surfaceMaterials(images) {
       normalScale: new T.Vector2(0.53, 0.53),
     });
   }
-  const grass = surface('lawn', 0xb2c888);
+  const grass = new T.MeshLambertMaterial({ map: maps.lawn });
   grass.vertexColors = true;
   grass.onBeforeCompile = (shader) => {
-    shader.uniforms.undergrowth = { value: maps.soil };
     shader.uniforms.shoreRock = { value: maps.rock };
     shader.vertexShader =
       'varying vec3 worldPoint;\n' +
@@ -49,20 +48,20 @@ export function surfaceMaterials(images) {
         '#include <begin_vertex>\n worldPoint=position;',
       );
     shader.fragmentShader =
-      'uniform sampler2D undergrowth,shoreRock; varying vec3 worldPoint;\n' +
+      'uniform sampler2D shoreRock; varying vec3 worldPoint;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
       vec2 p=worldPoint.xz;
       vec3 blade=texture2D(map,p/3.5).rgb;
-      vec3 variation=texture2D(map,(p.yx+8.)/26.).rgb;
-      vec3 dark=texture2D(undergrowth,p/4.).rgb;
-      float grassMix=smoothstep(.01,.17, variation.g*.76+blade.g*.3);
-      vec3 field=mix(dark*vec3(.38,.77,.34),blade*vec3(.52,.87,.53),grassMix);
-      field*=clamp(variation.g*3.5+.44,.45,1.27);
-      vec3 earth=texture2D(shoreRock,p/2.7).rgb*.63;
-      diffuseColor.rgb=mix(earth,field,smoothstep(.13,.86,worldPoint.y+.18*blade.r));
-      diffuseColor.rgb=mix(vec3(.018,.08,.068),diffuseColor.rgb,smoothstep(-1.2,.12,worldPoint.y));
+      vec3 variation=texture2D(map,(p.yx+8.)/21.).rgb;
+      vec3 field=blade*vec3(.48,.82,.48)*clamp(variation.g*2.5+.52,.51,1.19);
+      if(worldPoint.y<1.){
+        vec3 earth=texture2D(shoreRock,p/2.7).rgb*.63;
+        field=mix(earth,field,smoothstep(.13,.86,worldPoint.y+.18*blade.r));
+        field=mix(vec3(.018,.08,.068),field,smoothstep(-1.2,.12,worldPoint.y));
+      }
+      diffuseColor.rgb=field;
     `,
       );
   };
@@ -87,7 +86,7 @@ export function surfaceMaterials(images) {
 
 function ground(scene, mat) {
   // Dense cells around the waterline keep the mesh and the physics surface in sync.
-  const t = new T.PlaneGeometry(1, 1, 332, 294);
+  const t = new T.PlaneGeometry(1, 1, 246, 208);
   const c = [],
     p = t.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -114,7 +113,7 @@ function ground(scene, mat) {
     const vertices = [],
       uv = [],
       indices = [];
-    const count = 5;
+    const count = 3;
     function section(x, z, angle) {
       for (let k = 0; k <= count; k++) {
         const side = width * (k / count - 0.5);
@@ -159,11 +158,79 @@ function ground(scene, mat) {
     mat[type].side = T.DoubleSide;
     for (const geo of geos) {
       const mesh = new T.Mesh(geo, mat[type]);
+      mesh.renderOrder = -1;
       mesh.receiveShadow = true;
       scene.add(mesh);
     }
   }
   return field;
+}
+
+// Keep the vertex grid unchanged, but submit only its visible blocks. One
+// index buffer and a generous margin cover both the eye and its reflection.
+function visibleGround(field) {
+  const geo = field.geometry,
+    position = geo.attributes.position;
+  const { widthSegments: cols, heightSegments: rows } = geo.parameters;
+  const blockSize = 12,
+    blocks = [];
+  const index = geo.index;
+  const packed = new index.array.constructor(index.count);
+  let offset = 0;
+  for (let j = 0; j < rows; j += blockSize)
+    for (let i = 0; i < cols; i += blockSize) {
+      const endX = Math.min(cols, i + blockSize),
+        endZ = Math.min(rows, j + blockSize);
+      const x0 = position.getX(i),
+        x1 = position.getX(endX);
+      const z0 = position.getZ(j * (cols + 1)),
+        z1 = position.getZ(endZ * (cols + 1));
+      const first = offset;
+      for (let z = j; z < endZ; z++) {
+        const start = 6 * (z * cols + i),
+          count = 6 * (endX - i);
+        packed.set(index.array.subarray(start, start + count), offset);
+        offset += count;
+      }
+      blocks.push({
+        x: (x0 + x1) / 2,
+        z: (z0 + z1) / 2,
+        margin: Math.hypot(x1 - x0, z1 - z0) + 5,
+        indices: packed.subarray(first, offset),
+      });
+    }
+  index.setUsage(T.DynamicDrawUsage);
+  let x = Infinity,
+    z = Infinity,
+    yaw = 0,
+    slope = 0;
+  return (camera) => {
+    const next = viewSlope(camera);
+    if (
+      Math.abs(next - slope) < 0.06 &&
+      Math.abs(yaw + camera.rotation.y) < 0.12 &&
+      Math.hypot(x - camera.position.x, z - camera.position.z) < 3
+    )
+      return;
+    x = camera.position.x;
+    z = camera.position.z;
+    yaw = -camera.rotation.y;
+    slope = next;
+    const nx = Math.sin(yaw),
+      nz = -Math.cos(yaw);
+    let count = 0;
+    for (const block of blocks) {
+      const dx = block.x - x,
+        dz = block.z - z;
+      if (dx * nx + dz * nz < slope * Math.sqrt(dx * dx + dz * dz) - block.margin) continue;
+      index.array.set(block.indices, count);
+      count += block.indices.length;
+    }
+    geo.setDrawRange(0, count);
+    index.clearUpdateRanges();
+    index.addUpdateRange(0, count);
+    index.needsUpdate = true;
+  };
 }
 
 function shoreStones(scene, material) {
@@ -268,6 +335,7 @@ const waterShader = {
 };
 export function makeGrounds(scene, mat, gl) {
   const field = ground(scene, mat);
+  const cull = visibleGround(field);
   shoreStones(scene, mat.rock);
   const sky = mat.maps.daylight;
   sky.mapping = T.EquirectangularReflectionMapping;
@@ -289,7 +357,7 @@ export function makeGrounds(scene, mat, gl) {
   sun.shadow.normalBias = 0.024;
   sun.shadow.radius = 2;
   scene.add(ambience, sun, sun.target);
-  const water = new Reflector(new T.PlaneGeometry(218, 165, 155, 110), {
+  const water = new Reflector(new T.PlaneGeometry(218, 165, 86, 64), {
     shader: waterShader,
     textureWidth: mobile ? 384 : 640,
     textureHeight: mobile ? 256 : 384,
@@ -320,7 +388,8 @@ export function makeGrounds(scene, mat, gl) {
   scene.add(water);
   return {
     field,
-    update(time, s, economy) {
+    update(time, s, economy, camera) {
+      if (camera) cull(camera);
       const bank = shoreDistance(s.x, s.z);
       now = time;
       interval = (economy ? 0.24 : 0.11) * clamp(1 + bank / 30, 1, 5);

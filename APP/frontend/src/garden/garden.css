@@ -433,11 +433,13 @@ kbd {
 }
 .plant {
   position: absolute;
+  top: 0;
+  left: 0;
   font: 500 19px/1.3 var(--serif);
   padding: 7px 14px;
   white-space: nowrap;
   pointer-events: none;
-  transform: translate(-50%, -125%);
+  transform: translateY(-200%);
   gap: 6px;
   box-shadow: 0 5px 16px #061b1533;
 }

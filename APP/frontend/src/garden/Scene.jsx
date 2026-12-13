@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei/core/Texture';
 import { createTrees } from './trees';
 import { createBotany } from './botany';
+import { createMeadow } from './meadow';
 import { createCraft } from './craft';
 import { createCollision } from './collision';
 import { makeGrounds, surfaceFiles, surfaceMaterials } from './grounds';
@@ -12,23 +13,25 @@ import { clamp, height, layout } from './layout';
 import { damp, instrument, step } from './motion';
 
 const files = surfaceFiles.map((name) => '/garden/grounds/' + name + '.webp');
-function closestLabel(labels, s, camera, vec) {
+function closestLabel(trees, flowers, s, camera, vec, previous) {
   let best = Infinity,
     plant;
   camera.updateMatrixWorld();
-  for (const item of labels) {
-    const dx = s.x - item.x,
-      dz = s.z - item.z,
-      d = dx * dx + dz * dz;
-    if (d > 67 || d < 0.36) continue;
-    vec.set(item.x, item.y, item.z).project(camera);
-    if (vec.z > 1 || vec.z < 0 || Math.abs(vec.x) > 0.7 || vec.y < -0.42 || vec.y > 0.57) continue;
-    const cost = d * 0.038 + vec.x * vec.x + vec.y * vec.y;
-    if (cost < best) {
-      plant = { name: item.name, x: 50 + vec.x * 50, y: 50 - vec.y * 50 };
-      best = cost;
+  for (const labels of [trees.labels, flowers.nearbyLabels(s.x, s.z)])
+    for (const item of labels) {
+      const dx = s.x - item.x,
+        dz = s.z - item.z,
+        d = dx * dx + dz * dz;
+      if (d > 67 || d < 0.36) continue;
+      vec.set(item.x, item.y, item.z).project(camera);
+      if (vec.z > 1 || vec.z < 0 || Math.abs(vec.x) > 0.7 || vec.y < -0.42 || vec.y > 0.57) continue;
+      const cost =
+        d * 0.07 + vec.x * vec.x + 0.6 * (vec.y + 0.04) ** 2 - (item === previous?.anchor ? 0.14 : 0);
+      if (cost < best) {
+        plant = { name: item.name, anchor: item };
+        best = cost;
+      }
     }
-  }
   return plant;
 }
 
@@ -39,7 +42,7 @@ function World({ game }) {
   useEffect(() => {
     gl.shadowMap.enabled = true;
     gl.shadowMap.autoUpdate = false;
-    gl.shadowMap.type = T.PCFShadowMap;
+    gl.shadowMap.type = T.PCFSoftShadowMap;
     const compact = window.matchMedia('(pointer: coarse), (max-width: 780px)').matches;
     gl.toneMapping = T.ACESFilmicToneMapping;
     const materials = surfaceMaterials(images),
@@ -49,6 +52,7 @@ function World({ game }) {
     const flowers = createBotany(T, scene, layout),
       craft = createCraft(T, scene, layout);
     flowers.shadeGround(grounds.field);
+    const meadow = createMeadow(scene, grounds.field, compact);
     const structures = makeStructures(scene, materials);
     const pointer = new T.Vector2(),
       ray = new T.Raycaster();
@@ -80,10 +84,10 @@ function World({ game }) {
           trees,
           grounds,
           flowers,
+          meadow,
           craft,
           structures,
           collision,
-          labels: [...trees.labels, ...flowers.labels],
           vec: new T.Vector3(),
           frames: 0,
           elapsed: 0,
@@ -107,7 +111,7 @@ function World({ game }) {
       world.current = null;
       game.pick = null;
       collision?.dispose();
-      for (const item of [grounds, flowers, trees, craft, structures]) item.dispose();
+      for (const item of [grounds, flowers, meadow, trees, craft, structures]) item.dispose();
       scene.traverse((o) => {
         if (o.isInstancedMesh) o.dispose();
         o.geometry?.dispose();
@@ -181,31 +185,47 @@ function World({ game }) {
       camera.updateProjectionMatrix();
     }
     camera.rotation.set(pitch, -yaw, bike && moving ? (-s.steer * 0.062 * s.speed) / 6 : 0, 'YXZ');
-    w.trees.update(s.time, s, w.dim);
-    w.flowers.update(s.time, s);
+    w.trees.update(s.time, s, camera);
+    w.flowers.update(s.time, s, camera);
+    w.meadow.update(s.time, camera);
     w.craft.update(s.time, s);
     w.structures.update(s);
-    w.grounds.update(s.time, s, w.dim);
+    w.grounds.update(s.time, s, w.dim, camera);
     // Take ownership of the frame so the GPU never renders incomplete geometry.
     gl.render(scene, camera);
     if (++w.framesTotal === 2) game.ready();
     if (s.time - w.report > 0.105 && game.active) {
       const hud = instrument(s);
-      if (game.names && !s.focus && !hud.near) hud.plant = closestLabel(w.labels, s, camera, w.vec);
+      if (game.names && !s.focus && !hud.near)
+        hud.plant = closestLabel(w.trees, w.flowers, s, camera, w.vec, w.label);
+      w.label = hud.plant;
       game.report(hud);
       w.report = s.time;
     }
-    if (w.framesTotal < 7 || delta > 0.5) return;
+    // Keep the marker pinned to the stem between lower-frequency HUD updates.
+    if (game.marker.current && w.label) {
+      const p = w.label.anchor;
+      const screen = w.vec.set(p.x, p.y, p.z).project(camera);
+      const x = clamp((0.5 + screen.x * 0.5) * w.width, 90, w.width - 90);
+      const y = (0.5 - screen.y * 0.5) * w.height;
+      game.marker.current.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-125%)';
+    }
+    if (w.framesTotal < 7 || delta > 0.5 || (!game.active && !game.intro)) return;
     w.elapsed += delta;
     w.frames++;
-    if (w.elapsed > 2.5) {
+    if (w.elapsed > 1.65) {
       const fps = w.frames / w.elapsed;
-      if (fps < 34 && state.viewport.dpr > w.dpr * 0.73) {
+      // React quickly to a heavy scene but wait for sustained headroom
+      // before reallocating larger buffers. Don't change the planting radii.
+      w.fastWindows = fps > 57 ? (w.fastWindows || 0) + 1 : 0;
+      if (fps < 49 && state.viewport.dpr > w.dpr * 0.73) {
         w.dim = true;
-        game.resolution = Math.max(w.dpr * 0.72, state.viewport.dpr * 0.88);
+        game.resolution = Math.max(w.dpr * 0.72, state.viewport.dpr * clamp(Math.sqrt(fps / 56), 0.8, 0.93));
         setDpr(game.resolution);
-      } else if (fps > 56 && state.viewport.dpr < w.dpr) {
+      } else if (w.fastWindows >= 2 && state.viewport.dpr < w.dpr) {
         game.resolution = Math.min(w.dpr, state.viewport.dpr * 1.08);
+        w.fastWindows = 0;
+        if (game.resolution === w.dpr) w.dim = w.compact;
         setDpr(game.resolution);
       }
       w.elapsed = 0;
@@ -220,7 +240,7 @@ function Scene({ game, paused }) {
     <Canvas
       shadows="basic"
       frameloop={paused ? 'demand' : 'always'}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: false, powerPreference: 'high-performance' }}
       dpr={game.resolution || 1}
       camera={{ fov: 61, near: 0.035, far: 610, position: [0, 3.4, 125] }}
     >

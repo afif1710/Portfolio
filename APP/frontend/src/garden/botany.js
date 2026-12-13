@@ -1,3 +1,4 @@
+import { blendLevels, makeRanges, upload, viewSlope } from './foliage';
 const ASSETS = '/garden/botany/';
 const TAU = Math.PI * 2;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
@@ -70,7 +71,8 @@ function specimen(T, plant, random) {
   const white = new T.Color('#fffbf2');
   const pollen = new T.Color('#ffc13c');
   const leaf = new T.Color(['rose', 'hibiscus', 'panicle'].includes(form) ? '#648742' : '#789850');
-  const shadow = new T.Color('#233e1c');
+  const shadow = new T.Color('#233e1c'),
+    throat = new T.Color('#62192c');
   const bloom = new T.Color(tint || '#ffffff');
   const root = new T.Vector3();
   const upright = new T.Vector3(0, 1, 0);
@@ -108,7 +110,7 @@ function specimen(T, plant, random) {
     });
   }
   function bead(center, w, h, color, slices = 5) {
-    surface(slices, 3, 8, (u, t) => {
+    surface(slices, w < 0.007 ? 2 : 3, 8, (u, t) => {
       const r = w * sin(t * PI);
       vertex.set(r * cos(TAU * u), -h * cos(t * PI), r * sin(TAU * u)).add(center);
       tone.copy(color).multiplyScalar(0.56 + 0.51 * t);
@@ -117,12 +119,12 @@ function specimen(T, plant, random) {
   function blade(base, angle, reach, rise, width, arc, narrow = false) {
     const twist = (random() - 0.5) * 1.05;
     const pigment = leaf.clone().lerp(shadow, random() * 0.43);
-    surface(2, narrow ? 4 : 6, narrow ? 6 : 4, (u, t) => {
+    surface(2, narrow ? 3 : 4, narrow ? 6 : 4, (u, t) => {
       const a = angle + twist * t * t;
       const profile = narrow
         ? 0.33 + 0.67 * sin(t * PI * 0.92) ** 0.7 - 0.48 * t ** 3
         : 0.04 + 0.96 * sin(PI * t) ** 0.78;
-      const edge = (2 * u - 1) * width * profile;
+      const edge = (2 * u - 1) * width * profile * (0.97 + 0.048 * sin(t * 24 + angle + u * 3.9));
       const distance = reach * (narrow ? t * t : t);
       vertex
         .set(
@@ -131,7 +133,7 @@ function specimen(T, plant, random) {
           distance * sin(a) + edge * cos(a),
         )
         .add(base);
-      tone.copy(pigment).multiplyScalar(0.51 + t * 0.55 + u * 0.19);
+      tone.copy(pigment).multiplyScalar(0.52 + t * 0.54 + u * 0.14 + 0.09 * sin(t * 3.4 + angle * 6));
     });
   }
   function disk(base, angle, reach, lift, r) {
@@ -162,9 +164,9 @@ function specimen(T, plant, random) {
       const phase = layer * GOLDEN_ANGLE + random() * 0.35;
       for (let p = 0; p < ring; p++) {
         const a = phase + ((p + random() * 0.16) * TAU) / ring;
-        const opening = (random() - 0.5) * 0.24;
+        const opening = (random() - 0.5) * 0.32;
         const length = radius * (0.92 + random() * 0.16) * (1 - layer * 0.155);
-        const width = length * (soft ? 1.37 : 1.1) * sin(PI / ring);
+        const width = length * (soft ? 1.48 : 1.1) * sin(PI / ring);
         const hue = bloom.clone().lerp(white, random() * 0.047);
         const iris = form === 'iris';
         const uprightPetal = iris && p % 2 === 0;
@@ -177,7 +179,9 @@ function specimen(T, plant, random) {
           const side = u * 2 - 1;
           const sweep = a + (layerCount > 1 ? 0.25 : 0.075) * t;
           const shape = soft ? 0.09 + 0.91 * sin(t * 2.48) ** 0.84 : 0.095 + 0.91 * sin(t * PI) ** 0.72;
-          const offset = side * width * shape;
+          // Unfurl the rim unevenly, with fine folds converging at the throat.
+          const fold = sin(u * 18 + a * 3 + t * 1.2);
+          const offset = side * width * shape * (1 + 0.07 * fold * t * t);
           const curl = length * (1 - t * 0.46 * cup) * t;
           const extent =
             (core * 0.57 + curl * (1 - (core / radius) * 0.65)) * (1 - side * side * t ** 3 * 0.17);
@@ -187,14 +191,21 @@ function specimen(T, plant, random) {
             lift += 0.16 * sin(t * PI) - 0.18 * t ** 4 + 0.086 * sin(a * 2 + u * 7.5) * t ** 3;
           if (form === 'tulip') lift += 0.19 * t;
           lift += side * side * shape * edgeCurl + 0.08 * side * t + 0.043 * t * sin(u * 10 + a);
+          lift += (soft ? 0.071 : 0.029) * fold * t * t + 0.044 * side * side * sin(a + 3 * t);
           vertex.set(
             extent * cos(sweep) - offset * sin(sweep),
             lift * length,
             extent * sin(sweep) + offset * cos(sweep),
           );
           vertex.applyQuaternion(rotation).add(center);
-          tone.copy(hue).multiplyScalar(0.35 + 0.77 * Math.sqrt(t));
-          if (form === 'hibiscus') tone.lerp(heart, 0.32 * (1 - t) ** 3);
+          tone
+            .copy(hue)
+            .lerp(white, 0.095 * t ** 4)
+            .multiplyScalar((0.26 + 0.85 * Math.sqrt(t)) * (1 - 0.048 * layer + 0.044 * fold));
+          if (form === 'hibiscus') {
+            tone.lerp(throat, 0.86 * (1 - t) ** 4);
+            tone.lerp(white, 0.117 * (u - 0.47) ** 2 * t);
+          }
           if (iris && u === 0.5 && !uprightPetal && t < 0.73) tone.copy(pollen);
         });
       }
@@ -236,19 +247,23 @@ function specimen(T, plant, random) {
       const t = i / count,
         a = i * GOLDEN_ANGLE;
       const stem = start.clone().lerp(end, t);
-      const length = radius * (2.3 - t);
-      const radial = new T.Vector3(cos(a), -0.74, sin(a)).normalize();
+      const length = radius * (2.44 - 1.11 * t);
+      const radial = new T.Vector3(cos(a), -0.94 + 0.49 * t, sin(a)).normalize();
       const axisRotation = new T.Quaternion().setFromUnitVectors(upright, radial);
-      surface(7, 3, 5, (u, v) => {
-        const r = length * (0.09 + 0.32 * Math.sqrt(v) + 0.13 * v ** 4);
+      const phase = 0.76 * i;
+      surface(10, 4, 5, (u, v) => {
+        const arc = u * TAU;
+        const lobe = cos(arc * 5 + phase);
+        const lower = cos(arc - a);
+        const r = length * (0.072 + 0.29 * Math.sin(1.8 * v) ** 0.6 + 0.127 * v ** 5 + 0.023 * lobe * v ** 4);
         vertex
-          .set(r * cos(u * TAU), length * v * (1 + 0.07 * cos(u * TAU * 3)), r * sin(u * TAU))
+          .set(r * cos(arc), length * v * (1 + (0.089 * lobe + 0.139 * lower) * v ** 3), r * sin(arc) * 0.93)
           .applyQuaternion(axisRotation)
           .add(stem);
         tone
           .copy(bloom)
-          .lerp(white, v * 0.22)
-          .multiplyScalar(0.58 + 0.64 * v);
+          .lerp(white, 0.06 + 0.23 * v ** 3 + 0.07 * sin(phase))
+          .multiplyScalar(0.5 + 0.52 * v);
       });
     }
   }
@@ -260,17 +275,32 @@ function specimen(T, plant, random) {
       const direction = new T.Vector3(cos(angle) * width, y, sin(angle) * width);
       const point = center.clone().addScaledVector(direction, r);
       const rotation = new T.Quaternion().setFromUnitVectors(upright, direction);
-      const tint = bloom.clone().lerp(white, random() * 0.26);
-      if (r > size) rod(center, point, 0.0025, 0.001, leaf);
-      surface(8, 1, 5, (u, t) => {
-        const a = u * TAU;
-        const l = size * t * (0.79 + 0.24 * cos(4 * a));
+      const tint = bloom.clone().lerp(white, random() * 0.31);
+      const turn = angle * 0.71;
+      const base = positions.length / 3;
+      // Each floret is a shallow cup with four rounded sepals. A shared
+      // hub replaces the overlapping centre triangles of the original mesh.
+      function add(u, v, lift, shade, colour) {
         vertex
-          .set(l * cos(a), size * t * 0.4, l * sin(a))
+          .set(u * size, lift * size, v * size)
           .applyQuaternion(rotation)
           .add(point);
-        tone.copy(tint).multiplyScalar(0.35 + 0.74 * t);
-      });
+        positions.push(vertex.x, vertex.y, vertex.z);
+        tone.copy(colour).multiplyScalar(shade);
+        colors.push(tone.r, tone.g, tone.b);
+        uv.push((2.5 + 0.42 * u) / 3, (1.5 + 0.42 * v) / 3);
+      }
+      add(0, 0, 0.165, 0.64, tint);
+      const segments = 24;
+      for (let j = 0; j < segments; j++) {
+        const theta = (TAU * j) / segments;
+        const a = theta + turn;
+        const lobe = Math.sin(theta * 2) ** 2;
+        const reach = 0.42 + 0.62 * Math.sqrt(lobe) + 0.06 * sin(3 * theta + angle);
+        const lift = 0.15 + 0.27 * reach + 0.12 * sin(3 * a) + 0.1 * cos(6 * theta + angle);
+        add(reach * cos(a), reach * sin(a), lift, 0.77 + 0.25 * lobe + 0.14 * cos(a), tint);
+        indices.push(base, base + 1 + ((j + 1) % segments), base + 1 + j);
+      }
     }
   }
   function stem(rootPos, end, thickness, leaves, leafScale) {
@@ -280,7 +310,7 @@ function specimen(T, plant, random) {
     rod(rootPos, bend, thickness, thickness * 0.82, shadow);
     rod(bend, end, thickness * 0.82, thickness * 0.42, leaf);
     for (let i = 0; i < leaves; i++) {
-      const t = 0.15 + (0.72 * i) / leaves;
+      const t = 0.118 + (0.76 * i) / leaves;
       const start =
         t < 0.53 ? rootPos.clone().lerp(bend, t / 0.53) : bend.clone().lerp(end, (t - 0.53) / 0.47);
       const length = leafScale * (1.08 - t * 0.64) * (0.78 + 0.38 * random());
@@ -374,7 +404,7 @@ function specimen(T, plant, random) {
       }
     }
     for (let i = 0; i < arms; i++) {
-      const reach = height * (i === 0 ? 0.068 : 0.21);
+      const reach = height * (i === 0 ? 0.065 : 0.21 + 0.047 * sin(3.4 * i));
       const a = i * GOLDEN_ANGLE;
       const end = new T.Vector3(reach * cos(a), height * (1 - i * 0.117), reach * sin(a));
       const leafCount = strap ? 0 : isSpike ? 3 : shrub ? 8 : 7;
@@ -524,7 +554,6 @@ function plantGarden(layout) {
   const rand = generator(69331);
   const choose = (a) => a[Math.floor(rand() * a.length)];
   const occupied = new Set(),
-    labelled = new Set(),
     labels = [],
     bins = new Map();
   function add(id, x, y, z, scale, canLabel = true) {
@@ -535,7 +564,7 @@ function plantGarden(layout) {
       bins.set(key, bin);
     }
     const angle = TAU * rand();
-    const light = 0.76 + rand() * 0.38;
+    const light = 0.82 + rand() * 0.29 + 0.047 * Math.sin(x * 0.74 - z * 1.3);
     const shift = rand() * 0.25 - 0.125;
     // Break up identical profiles, including the distance at which nearby
     // specimens swap to the full curved petal geometry.
@@ -555,12 +584,19 @@ function plantGarden(layout) {
       lod: 0.87 + rand() * 0.26,
     });
     if (canLabel && id !== 3) {
-      const span = floating(id) ? 4.1 : 4.6;
-      const cell = binKey(Math.floor(x / span), Math.floor(z / span));
-      if (!labelled.has(cell)) {
-        labelled.add(cell);
-        labels.push({ x, y: y + sy * plants[id].height, z, name: plants[id].name });
-      }
+      // Use the first flowering stem, rather than the nearest cell's first
+      // species. Adjacent borders overlap, especially beside the gate.
+      const model = bin[bin.length - 1],
+        plant = plants[id];
+      const offset = floating(id) || plant.form === 'scan' ? 0 : plant.height * 0.065;
+      const label = {
+        x: x + offset * model.cos,
+        y: y + sy * plant.height,
+        z: z - offset * model.sin,
+        name: plant.name,
+      };
+      labels.push(label);
+      model.label = label;
     }
   }
   for (const bed of layout.beds) {
@@ -603,7 +639,13 @@ function plantGarden(layout) {
         occupied.add(key);
         const low = entry ? Math.abs(px) < 2.94 + 0.19 * wave : d > 0.72 + 0.11 * wave;
         const id = low ? edge : wave > 0.48 ? secondary : main;
-        const scale = (entry ? 1.12 : 1) * (0.83 + rand() * 0.31) * (low ? 0.93 : 1);
+        // Adjacent plants share light and soil, with a gentle variation
+        // in height across a drift as well as between individual stems.
+        const scale =
+          (entry ? 1.09 : 1) *
+          (0.8 + rand() * 0.35) *
+          (low ? 0.91 : 1) *
+          (0.99 + 0.079 * Math.sin(px * 0.72 + pz) * Math.cos(pz * 0.41));
         const py = layout.height(px, pz) - 0.027;
         add(id, px, py, pz, scale);
         // Ferns and grass fill the gaps underneath taller stems.
@@ -674,8 +716,8 @@ function plantGarden(layout) {
   return { bins, labels };
 }
 
-// The border atlas is baked from these same specimens at a fixed low angle.
-// Its crossed planes share one instanced draw, regardless of the mix of species.
+// The two halves of the border atlas are orthogonal views of the same 3D
+// specimens. Keep each stem on the same side of its root during transitions.
 function distantShape(T, capacity) {
   const g = new T.BufferGeometry();
   const points = [],
@@ -686,7 +728,7 @@ function distantShape(T, capacity) {
     for (let v = 0; v < 2; v++)
       for (let u = 0; u < 2; u++) {
         points.push(i ? 0 : u - 0.5, v - 0.5, i ? u - 0.5 : 0);
-        uv.push(0.009 + u * 0.982, 0.009 + v * 0.982);
+        uv.push(i * 8 + 0.009 + u * 0.982, 0.009 + v * 0.982);
       }
     triangles.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
   }
@@ -706,6 +748,24 @@ function swaying(material, clock, mode) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.plantTime = clock;
     let source = 'uniform float plantTime;\n' + shader.vertexShader;
+    if (!far) {
+      // Translucent edges and the radial veins on the petal atlas tile.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        vec2 tile=vMapUv*3.;
+        float petal=step(2.,tile.x)*step(1.,tile.y)*step(tile.y,2.);
+        vec2 q=fract(tile);
+        float ribs=sin(74.*q.x+3.*sin(7.*q.y+q.x*8.));
+        float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
+        float sunFacing=dot(normal,normalize(mat3(viewMatrix)*vec3(-.77,1.,-.54)));
+        float through=max(0.,-sunFacing);
+        vec3 transmitted=diffuseColor.rgb*(.1+.34*through+.12*rim);
+        outgoingLight+=transmitted*mix(vec3(.38,.53,.25),vec3(1.,.86,.79),petal);
+        outgoingLight*=1.+petal*(.044*ribs+.09*smoothstep(.68,1.,q.y));
+        #include <opaque_fragment>`,
+      );
+    }
     if (far) {
       source =
         'attribute vec2 slot;\n' +
@@ -713,7 +773,7 @@ function swaying(material, clock, mode) {
           '#include <uv_vertex>',
           `
         #include <uv_vertex>
-        vMapUv = (vMapUv + slot) / vec2(8.,7.);
+        vMapUv = (vMapUv + slot) / vec2(16.,7.);
       `,
         );
     }
@@ -724,11 +784,13 @@ function swaying(material, clock, mode) {
       `
       #include <begin_vertex>
       vec2 root=instanceMatrix[3].xz;
-      float phase=dot(root,vec2(.44,.29));
-      float breeze=sin(1.23*plantTime-phase)+.3*sin(3.45*plantTime-phase*3.7);
+      float phase=dot(root,vec2(.48,.27));
+      float breeze=sin(phase-1.28*plantTime)+.28*sin(phase*3.7-3.45*plantTime);
+      float habit=sin(root.x*4.1-root.y*8.3);
       float stem=max(0.,position.y${far ? '+ .41' : ''});
       vec2 axis=normalize(instanceMatrix[0].xz);
-      transformed.xz += vec2(axis.x+.62*axis.y,.62*axis.x-axis.y)*(.022*breeze*stem*stem);
+      transformed.xz += vec2(axis.x-.54*axis.y,.54*axis.x+axis.y)*(.042*breeze*stem*stem);
+      transformed.x+=.065*habit*stem*stem;
       ${
         mode === 'water'
           ? `
@@ -741,7 +803,7 @@ function swaying(material, clock, mode) {
     `,
     );
   };
-  return material;
+  return blendLevels(material);
 }
 
 function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
@@ -770,7 +832,10 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
     m.setColorAt(0, tint);
     m.instanceColor.setUsage(T.DynamicDrawUsage);
     m.receiveShadow = material !== distant;
-    m.castShadow = material === detail && !compact;
+    m.ranges = makeRanges(T, m, capacity);
+    // Contact shade is baked into the bed once. Full petal geometry isn't
+    // needed in the shadow pass, especially in tightly planted borders.
+    m.castShadow = false;
     group.add(m);
     batches.push(m);
     return m;
@@ -786,55 +851,59 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
     const center = (max.y + Math.min(0, min.y)) * 0.5;
     const water = floating(id),
       cost = g.index.count / 3;
-    const range = (water ? 9 : Math.min(4.8, Math.max(3.1, 152 / Math.sqrt(cost)))) * (compact ? 0.81 : 1);
+    const range = (water ? 7.9 : Math.min(3.8, Math.max(2.45, 115 / Math.sqrt(cost)))) * (compact ? 0.89 : 1);
     const model = batch(g, water ? pond : detail, compact ? 290 : 480);
-    return { model, w, h, center, range };
+    return { model, w, h, center, range, water };
   });
-  function write(p, d2) {
+  const reach = compact ? 69 : 92;
+  function write(p, distance) {
     const { x, y, z, id, cos, sin, sy, red, green, blue, lod } = p;
-    const { model, w, h, center, range } = species[id];
-    const near = d2 < range * range * lod && model.count < model.instanceMatrix.count;
-    const m = near ? model : borders;
-    if (m.count >= m.instanceMatrix.count) return;
-    const scale = near ? 1 : w;
-    const a = cos * scale,
-      b = sin * scale;
-    if (!near) slots.setXY(m.count, id % 8, 6 - Math.floor(id / 8));
-    matrix.set(a, 0, b, x, 0, near ? sy : sy * h, 0, near ? y : y + center * sy, -b, 0, a, z, 0, 0, 0, 1);
+    const { model, w, h, center, range, water } = species[id];
+    const end = range * lod + (water ? 1.5 : 0.44),
+      start = end - (water ? 2.9 : 1.32);
+    const far = reach * lod;
+    if (distance > far + 0.9) return;
     tint.setRGB(red, green, blue);
-    m.setMatrixAt(m.count, matrix);
-    m.setColorAt(m.count, tint);
-    m.count++;
+    if (distance <= end + 0.58 && model.count < model.instanceMatrix.count) {
+      matrix.set(cos, 0, sin, x, 0, sy, 0, y, -sin, 0, cos, z, 0, 0, 0, 1);
+      model.setMatrixAt(model.count, matrix);
+      model.setColorAt(model.count, tint);
+      model.ranges.setXYZW(model.count++, -2, -1, start, end);
+    }
+    if (distance < start - 0.58 || borders.count >= limit) return;
+    const m = borders,
+      i = m.count++;
+    slots.setXY(i, id % 8, 6 - Math.floor(id / 8));
+    matrix.set(cos * w, 0, sin * w, x, 0, sy * h, 0, y + center * sy, -sin * w, 0, cos * w, z, 0, 0, 0, 1);
+    m.setMatrixAt(i, matrix);
+    m.setColorAt(i, tint);
+    m.ranges.setXYZW(i, start, end, far - 17, far);
   }
-  function upload(attr, n) {
-    attr.clearUpdateRanges();
-    attr.addUpdateRange(0, n * attr.itemSize);
-    attr.needsUpdate = true;
-  }
-  function paint(bins, x, z, yaw) {
+  function paint(bins, x, z, yaw, slope = 0) {
     for (const mesh of batches) mesh.count = 0;
-    const reach = compact ? 54 : 74;
     const forwardX = Math.sin(yaw),
       forwardZ = -Math.cos(yaw);
     const bx = Math.floor(x / BIN),
       bz = Math.floor(z / BIN);
     // Work outwards from the viewer. If a particularly dense section ever
     // reaches the buffer capacity, keep the plants closest to the visitor.
-    for (let r = 0; r <= Math.ceil(reach / BIN); r++) {
+    for (let r = 0; r <= Math.ceil((reach * 1.15) / BIN); r++) {
       for (let i = -r; i <= r; i++)
         for (let j = -r; j <= r; j++) {
           if (Math.abs(i) !== r && Math.abs(j) !== r) continue;
+          const cx = (bx + i + 0.5) * BIN - x,
+            cz = (bz + j + 0.5) * BIN - z;
+          const depth = cx * forwardX + cz * forwardZ;
+          if (depth < Math.sqrt(cx * cx + cz * cz) * slope - 17) continue;
           const points = bins.get(binKey(bx + i, bz + j));
           if (!points) continue;
           for (const plant of points) {
             const dx = plant.x - x,
               dz = plant.z - z,
               d2 = dx * dx + dz * dz;
-            if (d2 >= reach * reach * plant.lod) continue;
-            const along = dx * forwardX + dz * forwardZ;
-            // The reflection and shadow cameras still need garden silhouettes
-            // outside the eye's field of view. Spend close detail only in front.
-            write(plant, along < -0.65 ? Math.max(110, d2) : d2);
+            const d = Math.sqrt(d2);
+            if (dx * forwardX + dz * forwardZ < d * slope - 1.65) continue;
+            write(plant, d);
           }
         }
     }
@@ -843,6 +912,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
       if (mesh.visible) {
         upload(mesh.instanceMatrix, mesh.count);
         upload(mesh.instanceColor, mesh.count);
+        upload(mesh.ranges, mesh.count);
       }
     }
     if (borders.count) upload(slots, borders.count);
@@ -895,14 +965,38 @@ export function createBotany(THREE, scene, layout) {
     batches = makeBatches(THREE, group, shapes, detail, distance, clock, compact);
     batches.paint(bins, x, z, yaw);
   });
-  function update(time, player) {
+  let lastSlope = Infinity;
+  function update(time, player, camera) {
     clock.value = time;
-    const angle = (player.yaw || 0) + (player.look || 0);
-    if ((x - player.x) ** 2 + (z - player.z) ** 2 < 0.23 && Math.abs(yaw - angle) < 0.15) return;
-    x = player.x;
-    z = player.z;
+    const angle = camera ? -camera.rotation.y : (player.yaw || 0) + (player.look || 0);
+    const px = camera?.position.x ?? player.x,
+      pz = camera?.position.z ?? player.z;
+    const slope = viewSlope(camera);
+    if (
+      (x - px) ** 2 + (z - pz) ** 2 < 0.23 &&
+      Math.abs(yaw - angle) < 0.135 &&
+      Math.abs(lastSlope - slope) < 0.08
+    )
+      return;
+    x = px;
+    z = pz;
     yaw = angle;
-    batches?.paint(bins, x, z, yaw);
+    lastSlope = slope;
+    batches?.paint(bins, x, z, yaw, slope);
+  }
+  function nearbyLabels(x, z) {
+    const result = [];
+    const cx = Math.floor(x / BIN),
+      cz = Math.floor(z / BIN);
+    for (let i = cx - 1; i <= cx + 1; i++)
+      for (let j = cz - 1; j <= cz + 1; j++) {
+        const cell = bins.get(binKey(i, j));
+        if (cell)
+          for (const specimen of cell)
+            if (specimen.label && (specimen.x - x) ** 2 + (specimen.z - z) ** 2 < 69)
+              result.push(specimen.label);
+      }
+    return result;
   }
   // Apply contact shade to the terrain colours once. Use a soft density
   // field so that the edges follow actual stems and gaps beside the paths.
@@ -943,5 +1037,5 @@ export function createBotany(THREE, scene, layout) {
     group.clear();
     bins.clear();
   }
-  return { labels, ready, update, shadeGround, dispose };
+  return { labels, nearbyLabels, ready, update, shadeGround, dispose };
 }

@@ -174,6 +174,7 @@ function Instructions({ close }) {
 }
 function newGame() {
   return {
+    marker: React.createRef(),
     s: startState(),
     input: newInputs(),
     intro: true,
@@ -544,10 +545,7 @@ export default function Garden() {
           ) : (
             <>
               {hud.plant && (
-                <div
-                  className="plant"
-                  style={{ left: 'clamp(90px,' + hud.plant.x + '%,100% - 90px)', top: hud.plant.y + '%' }}
-                >
+                <div className="plant" ref={game.marker}>
                   <Leaf size={14} />
                   {hud.plant.name}
                 </div>
