@@ -23,6 +23,7 @@ function makeMaterials(T) {
     paint: surface(0.27, 0.42),
     metal: surface(0.24, 0.85, { envMapIntensity: 1.1 }),
     matte: surface(0.71, 0.05),
+    lamp: surface(0.35, 0.04, { userData: { lantern: true } }),
     leather: surface(0.58, 0.02, {
       color: new T.Color(3.6, 3, 2.5),
       map: texture('leather_albedo.jpg', true),
@@ -673,6 +674,19 @@ function buildBoat(T, root, batch) {
       0.018,
     );
   }
+  // A small, hooded brass deck light on the starboard side of the bow.
+  const lamp = (y) => [0.126, y, -1.61];
+  hull.rod('metal', brass, lamp(0.416), lamp(0.455), 0.064, 0.05);
+  hull.rod('metal', black, lamp(0.454), lamp(0.464), 0.056);
+  hull.rod('lamp', cream, lamp(0.464), lamp(0.555), 0.041);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * TAU) / 5;
+    const cage = (y) => [0.126 + 0.044 * Math.sin(a), y, -1.61 + 0.044 * Math.cos(a)];
+    hull.rod('metal', brass, cage(0.46), cage(0.558), 0.003, 0.003, 6);
+  }
+  hull.rod('metal', brass, lamp(0.554), lamp(0.573), 0.063, 0.039);
+  hull.rod('metal', black, lamp(0.573), lamp(0.586), 0.027);
+  hull.ring('metal', brass, lamp(0.598), 0.015, 0.003, [0, 0, 0], 20, 5);
   // A loose coiled painter neatly laid over the forward deck.
   const turns = [];
   for (let i = 0; i < 82; i++) {

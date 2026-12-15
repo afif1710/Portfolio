@@ -79,6 +79,8 @@ export function makeStructures(scene, mat) {
   const brass = new T.MeshStandardMaterial({ color: 0xc79a54, metalness: 0.71, roughness: 0.32 });
   const iron = new T.MeshStandardMaterial({ color: 0x17352c, metalness: 0.5, roughness: 0.47 });
   const light = new T.MeshStandardMaterial({ color: 0xffeec0, emissive: 0xffd695, emissiveIntensity: 1.35 });
+  const lanterns = [];
+  light.userData.lantern = true;
   const glass = new T.MeshStandardMaterial({
     color: 0xbcdad6,
     transparent: true,
@@ -126,6 +128,17 @@ export function makeStructures(scene, mat) {
         r,
       });
     }
+    // Local fixture coordinates also place the pool of light and glass glow.
+    function lantern(a, b, c, size, reach) {
+      lanterns.push({
+        x: x + a * Math.cos(angle) - c * Math.sin(angle),
+        y: y + b,
+        z: z + c * Math.cos(angle) + a * Math.sin(angle),
+        size,
+        reach,
+        range,
+      });
+    }
     function finish(reflect = false) {
       for (const { geo, m, list } of batches.values()) {
         const mesh = new T.InstancedMesh(geo, m, list.length);
@@ -136,10 +149,10 @@ export function makeStructures(scene, mat) {
         root.add(mesh);
       }
     }
-    return { shape, sign, solid, finish };
+    return { shape, sign, solid, lantern, finish };
   }
   function gate() {
-    const { shape, sign, solid, finish } = building(0, height(0, 116), 116, 0, 125);
+    const { shape, sign, solid, lantern, finish } = building(0, height(0, 116), 116, 0, 125);
     for (const dir of [-1, 1]) {
       const x = dir * 3.65;
       solid(x, 0, 0.73);
@@ -155,6 +168,8 @@ export function makeStructures(scene, mat) {
         shape(box, sand, x, h, 0, w, depth, w);
       }
       shape(box, iron, x, 4.47, 0, 0.62, 0.26, 0.62);
+      lantern(x, 4.89, 0, 0.54, 10);
+      lantern(x, 2.8, 0.96, 0.32, 9);
       shape(box, light, x, 4.89, 0, 0.47, 0.61, 0.47);
       for (const i of [-1, 1])
         for (const j of [-1, 1]) shape(box, iron, x + i * 0.25, 4.89, j * 0.25, 0.045, 0.67, 0.045);
@@ -227,7 +242,7 @@ export function makeStructures(scene, mat) {
   }
   gate();
   docks.forEach((d) => {
-    const { shape, sign, finish } = building(d.shoreX, 0, d.shoreZ, d.yaw, 145);
+    const { shape, sign, lantern, finish } = building(d.shoreX, 0, d.shoreZ, d.yaw, 145);
     for (let i = 0; i < 52; i++) {
       const z = -7.9 + i * 0.25;
       shape(box, wood, 0, 0.397 + Math.max(0, z) * 0.089, z, 2.86, 0.135, 0.242, 0, z > 0 ? -0.089 : 0);
@@ -238,6 +253,15 @@ export function makeStructures(scene, mat) {
         const top = 1.02 + Math.max(0, z) * 0.089;
         shape(post, wood, 1.33 * side, top - 2, z, 0.115, 4, 0.115);
         shape(post, iron, 1.33 * side, top, z, 0.13, 0.085, 0.13);
+        if (z === -7.68 || (side === 1 && z === 1.4)) {
+          const x = 1.33 * side;
+          shape(post, light, x, top + 0.18, z, 0.103, 0.28, 0.103);
+          for (const dir of [-1, 1]) shape(post, iron, x + dir * 0.101, top + 0.18, z, 0.012, 0.3, 0.012);
+          shape(post, iron, x, top + 0.33, z, 0.144, 0.038, 0.144);
+          shape(tip, iron, x, top + 0.415, z, 0.144, 0.142, 0.144);
+          shape(round, brass, x, top + 0.493, z, 0.023, 0.042, 0.023);
+          lantern(x, top + 0.18, z, 0.23, 6.8);
+        }
         for (let i = 0; i < 4; i++)
           shape(post, brass, side * 1.33, top - 0.18 - 0.024 * i, z, 0.125, 0.021, 0.125);
       }
@@ -257,7 +281,13 @@ export function makeStructures(scene, mat) {
     finish(true);
   });
   stops.forEach((p) => {
-    const { shape, sign, solid, finish } = building(p.deskX, height(p.deskX, p.deskZ), p.deskZ, p.yaw, 98);
+    const { shape, sign, solid, lantern, finish } = building(
+      p.deskX,
+      height(p.deskX, p.deskZ),
+      p.deskZ,
+      p.yaw,
+      98,
+    );
     const images = exhibits[p.id]?.images || (p.id === 'about' ? [portrait] : []);
     // Open timber gallery with a pitched glass canopy, brass joints and oak worktop.
     shape(box, stone, 0, -0.17, 0, 4.56, 0.54, 2.82);
@@ -269,6 +299,12 @@ export function makeStructures(scene, mat) {
         shape(box, brass, 2 * side, 2.64, z, 0.19, 0.125, 0.19);
         shape(box, wood, 1.67 * side, 2.63, z, 0.106, 0.97, 0.112, -side * 0.78);
       }
+      // Small pendant lanterns hang from the front of the timber canopy.
+      shape(post, brass, side * 2, 2.8, 1.51, 0.017, 0.3, 0.017);
+      shape(tip, iron, side * 2, 2.58, 1.51, 0.17, 0.15, 0.17);
+      shape(post, light, side * 2, 2.36, 1.51, 0.11, 0.3, 0.11);
+      shape(post, iron, side * 2, 2.2, 1.51, 0.134, 0.04, 0.134);
+      lantern(side * 2, 2.36, 1.51, 0.25, 8.1);
       shape(box, wood, 2 * side, 3, 0, 0.18, 0.184, 3.46);
       shape(box, glass, 1.13 * side, 3.29, 0, 2.38, 0.04, 3.42, -side * 0.282);
       for (let i = -3; i <= 3; i++)
@@ -339,7 +375,7 @@ export function makeStructures(scene, mat) {
     const a = s.yaw,
       x = s.x + Math.cos(a) * 5,
       z = s.z + Math.sin(a) * 5;
-    const { shape, solid, finish } = building(x, height(x, z), z, a + Math.PI / 2);
+    const { shape, solid, lantern, finish } = building(x, height(x, z), z, a + Math.PI / 2);
     for (const i of [-1, 1]) {
       shape(box, iron, i * 0.81, 0.26, 0, 0.085, 0.59, 0.56);
       shape(box, iron, i * 0.81, 0.54, -0.25, 0.064, 1.08, 0.073);
@@ -351,6 +387,12 @@ export function makeStructures(scene, mat) {
       shape(box, wood, 0, 0.63 + i * 0.121, -0.216, 2.13, 0.101, 0.052);
     }
     if (s.id === 'glass') {
+      for (const z of [-4.3, -7, -9.7]) {
+        shape(post, iron, 0, 5.13, z, 0.02, 1.65, 0.02);
+        shape(tip, iron, 0, 4.16, z, 0.38, 0.36, 0.38);
+        shape(round, light, 0, 3.92, z, 0.185, 0.2, 0.185);
+        lantern(0, 3.92, z, 0.42, 10);
+      }
       for (const side of [-1, 1]) {
         shape(box, glass, side * 5, 2, -7, 0.025, 4, 9);
         shape(box, glass, side * 2.5, 5, -7, 5.47, 0.03, 9, -side * 0.38);
@@ -367,6 +409,7 @@ export function makeStructures(scene, mat) {
   }
   return {
     colliders,
+    lanterns,
     displays,
     prepareSigns(gl) {
       const panels = new Set(displays.map(({ screen }) => screen.material));

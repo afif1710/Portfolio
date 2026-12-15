@@ -13,6 +13,8 @@ import {
   Footprints,
   Leaf,
   Map as MapIcon,
+  Moon,
+  Sun,
   Pause,
   Play,
   Sailboat,
@@ -160,6 +162,8 @@ function Instructions({ close }) {
         <dd>Park or get a bicycle</dd>
         <dt>E</dt>
         <dd>Explore a display, board or go ashore</dd>
+        <dt>N</dt>
+        <dd>Switch between day and night</dd>
         <dt>M / Esc</dt>
         <dd>Map / pause or return</dd>
       </dl>
@@ -195,6 +199,7 @@ export default function Garden() {
     [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false);
   const [sound, audio] = useState(false),
+    [night, setNight] = useState(false),
     [names, showNames] = useState(true);
   const [selection, select] = useState('about');
   const [slide, changeSlide] = useState(0),
@@ -282,6 +287,7 @@ export default function Garden() {
     active: started && !stopped,
     intro: !started,
     names,
+    night,
     report,
     ready: () => setReady(true),
     failed: () => setFailed(true),
@@ -310,6 +316,10 @@ export default function Garden() {
       return;
     }
     if (stopped) return;
+    if (!e.repeat && down && e.code === 'KeyN') {
+      setNight((value) => !value);
+      return;
+    }
     if (!started) {
       if (down && keys[e.code] && e.code !== 'Space') {
         e.preventDefault();
@@ -468,7 +478,7 @@ export default function Garden() {
         </div>
       )}
       {!page && !focus && !panel && !failed && (
-        <header className="top">
+        <header className={night ? 'top night' : 'top'}>
           <a href="#home" className="identity" aria-label="Afif Bin Akram, return to entrance">
             <span className="crest">
               <Leaf size={24} strokeWidth={1.4} />
@@ -479,6 +489,19 @@ export default function Garden() {
           </a>
           <nav>{linkBar}</nav>
           <div className="tools">
+            <button
+              type="button"
+              className="time-switch"
+              role="switch"
+              aria-label="Night mode"
+              aria-checked={night}
+              aria-keyshortcuts="N"
+              title={night ? 'Switch to daylight (N)' : 'Switch to night (N)'}
+              onClick={() => setNight((value) => !value)}
+            >
+              <Sun aria-hidden="true" />
+              <Moon aria-hidden="true" />
+            </button>
             <Control title={sound ? 'Mute garden' : 'Garden sounds'} onClick={() => audio(!sound)}>
               {sound ? <Volume2 /> : <VolumeX />}
             </Control>

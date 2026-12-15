@@ -2,6 +2,8 @@ import React, { Suspense, useEffect, useRef } from 'react';
 import * as T from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei/core/Texture';
+import { createEvening } from './night';
+import { linePaths } from './lanterns';
 import { woodedHills } from './hills';
 import { createTrees } from './trees';
 import { createBotany } from './botany';
@@ -46,13 +48,14 @@ function World({ game }) {
     const materials = surfaceMaterials(images),
       grounds = makeGrounds(scene, materials, gl);
     const trees = createTrees(T, scene, layout, compact);
-    woodedHills(scene, trees.grove, materials.maps.lawn);
+    woodedHills(scene, trees.grove, materials.maps.lawn, grounds.dusk);
     trees.shadeGround(grounds.field);
     const flowers = createBotany(T, scene, layout, trees.colliders),
       craft = createCraft(T, scene, layout);
     flowers.shadeGround(grounds.field);
     const meadow = createMeadow(scene, grounds.field, compact);
     const structures = makeStructures(scene, materials);
+    const updateLights = linePaths(scene, structures, trees.colliders);
     const pointer = new T.Vector2(),
       ray = new T.Raycaster();
     const screens = structures.displays.map((entry) => entry.screen);
@@ -68,6 +71,7 @@ function World({ game }) {
       return '';
     };
     let gone = false,
+      lighting,
       collision;
     const physics = createCollision([...trees.colliders, ...structures.colliders]).then((engine) => {
       if (gone) engine.dispose();
@@ -80,6 +84,8 @@ function World({ game }) {
       .then(() => {
         if (gone) return;
         trees.bakeShade(gl);
+        lighting = createEvening(scene, grounds, structures);
+        lighting.update(game.night, game.reduced, 1.2);
         structures.prepareSigns(gl);
         // Prepare offscreen materials too. Otherwise the first turn toward
         // a display, the bicycle or the opposite bank can stall mid-stroke.
@@ -90,6 +96,8 @@ function World({ game }) {
           grounds,
           flowers,
           meadow,
+          lighting,
+          updateLights,
           craft,
           structures,
           collision,
@@ -116,6 +124,7 @@ function World({ game }) {
       world.current = null;
       game.pick = null;
       collision?.dispose();
+      lighting?.dispose();
       for (const item of [grounds, flowers, meadow, trees, craft, structures]) item.dispose();
       scene.traverse((o) => {
         if (o.isInstancedMesh) o.dispose();
@@ -139,6 +148,7 @@ function World({ game }) {
         1.6,
         Math.sqrt((w.compact ? 930000 : 1650000) / Math.max(1, w.width * w.height)),
       );
+      w.travelScale = null;
       game.resolution = w.dpr;
       setDpr(game.resolution);
     }
@@ -202,6 +212,8 @@ function World({ game }) {
     w.meadow.update(s.time, camera);
     w.craft.update(s.time, s);
     w.structures.update(s);
+    w.updateLights(s);
+    w.lighting.update(game.night, game.reduced, Math.min(delta, 0.1));
     w.grounds.update(s.time, s, w.dim, camera);
     // Take ownership of the frame so the GPU never renders incomplete geometry.
     gl.render(scene, camera);
@@ -221,6 +233,22 @@ function World({ game }) {
       const x = clamp((0.5 + screen.x * 0.5) * w.width, 90, w.width - 90);
       const y = (0.5 - screen.y * 0.5) * w.height;
       game.marker.current.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-125%)';
+    }
+    // A stationary exhibit needs crisp text even when the path needed a
+    // lower render scale. Keep the previous travel budget for the way back.
+    if (s.focus) {
+      if (w.focus > 0.96 && w.travelScale == null) {
+        w.travelScale = game.resolution;
+        game.resolution = w.dpr;
+        setDpr(w.dpr);
+      }
+      return;
+    }
+    if (w.travelScale != null) {
+      game.resolution = w.travelScale;
+      w.travelScale = null;
+      setDpr(game.resolution);
+      w.frames = w.elapsed = 0;
     }
     if (w.framesTotal < 7 || delta > 0.5 || (!game.active && !game.intro)) return;
     w.elapsed += delta;

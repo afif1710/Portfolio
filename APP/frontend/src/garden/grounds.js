@@ -360,6 +360,9 @@ const waterShader = {
     boat: { value: new T.Vector4() },
     waveMap: { value: null },
     reflection: { value: 1 },
+    dusk: { value: 0 },
+    moon: { value: new T.Vector3(0.098, 0.29, -1).normalize() },
+    lampMap: { value: null },
   },
   vertexShader: `
     uniform mat4 textureMatrix;
@@ -378,7 +381,9 @@ const waterShader = {
     }`,
   fragmentShader: `
     uniform sampler2D tDiffuse,waveMap;
-    uniform float clock,reflection;
+    uniform float clock,reflection,dusk;
+    uniform vec3 moon;
+    uniform sampler2D lampMap;
     uniform vec4 boat;
     varying vec3 world;
     varying vec4 mirror;
@@ -401,16 +406,27 @@ const waterShader = {
       float distanceToEye=length(cameraPosition-world);
       vec2 uv=mirror.xy/max(.001,mirror.w)+wave*vec2(.024,.054)/(1.+.012*distanceToEye);
       vec3 image=texture2D(tDiffuse,clamp(uv,.002,.998)).rgb;
-      image=mix(vec3(.22,.35,.39),image,reflection);
+      image=mix(mix(vec3(.22,.35,.39),vec3(.026,.061,.125),dusk),image,reflection);
       float shine=max(dot(reflect(-normalize(vec3(-.77,1.,-.54)),n),v),0.);
       float spec=pow(shine,1300.)*4.+pow(shine,80.)*.18;
       // Absorption increases over deeper water. Keep a clear window into
       // the shallows, including the shoals passing below the gunwales.
       vec3 depthTint=mix(vec3(.083,.152,.086),vec3(.009,.065,.061),deep);
+      depthTint*=mix(vec3(1.),vec3(.074,.145,.3),dusk);
       vec3 water=mix(depthTint,image*vec3(.79,.88,.90),.13+.83*fresnel);
       float hull=length(vec2(local.x,local.y*.36));
       water*=.57+.43*smoothstep(.54,1.37,hull);
-      water+=vec3(1.,.88,.68)*spec+vec3(.68,.82,.79)*wake*.105;
+      water+=vec3(1.,.88,.68)*spec*(1.-dusk)+mix(vec3(.68,.82,.79),vec3(.16,.29,.46),dusk)*wake*.105;
+      if(dusk>0.){
+        float gleam=max(dot(reflect(-moon,n),v),0.);
+        float lamp=texture2D(lampMap,.5+p/vec2(768.,576.)).r;
+        // Long broken streak from small facets tilted toward the moon.
+        float axis=dot(normalize(-v.xz+wave*.24),normalize(moon.xz));
+        float trail=pow(max(axis,0.),390.)*smoothstep(.028,.165,wave.y)*fresnel;
+        float deck=1.-smoothstep(.45,2.9,length(local-vec2(.126,1.61)));
+        water+=dusk*(vec3(.59,.78,1.)*(pow(gleam,860.)*1.65+.18*pow(gleam,65.)+.49*trail)
+                    +vec3(.12,.052,.009)*(lamp+.48*deck)*(.7+wave.x));
+      }
       gl_FragColor=vec4(water,mix(.20+.31*deep,.985,fresnel));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -466,7 +482,8 @@ export function makeGrounds(scene, mat, gl) {
   water.renderOrder = 2;
   let lastReflection = -10,
     lastShadow = -10,
-    previousLook = 0;
+    previousLook = 0,
+    previousPitch = 0;
   const drawReflection = water.onBeforeRender.bind(water);
   const supported = !!gl.extensions.has('EXT_color_buffer_float');
   uniforms.reflection.value = supported ? 1 : 0;
@@ -480,8 +497,17 @@ export function makeGrounds(scene, mat, gl) {
     moveCamera = false;
   };
   scene.add(water);
+  const bow = { value: new T.Vector3() };
   return {
     field,
+    dusk: uniforms.dusk,
+    moon: uniforms.moon,
+    bow,
+    lampMap: uniforms.lampMap,
+    clock: uniforms.clock,
+    refresh() {
+      moveCamera = true;
+    },
     prepareMirror() {
       if (!supported) return;
       // The mirror renders linear colour, so it has its own set of shader
@@ -499,16 +525,28 @@ export function makeGrounds(scene, mat, gl) {
       }
     },
     update(time, s, economy, camera) {
-      if (camera) cull(camera);
+      cull(camera);
       const bank = shoreDistance(s.x, s.z);
       now = time;
-      interval = s.mode === 'boat' || bank < 12 ? 0 : (economy ? 0.24 : 0.11) * clamp(1 + bank / 30, 1, 5);
+      // Reproject the last planar reflection between updates. The surface
+      // normals and wake still animate every frame. Refresh for quick turns.
+      interval = bank < 12 ? (economy ? 0.045 : 0) : (economy ? 0.24 : 0.11) * clamp(1 + bank / 30, 1, 5);
       uniforms.clock.value = time;
       uniforms.boat.value.set(s.boat.x, s.boat.z, s.boat.yaw, s.mode === 'boat' ? s.speed : 0);
+      const { x, z, yaw } = s.boat;
+      bow.value.set(
+        x + 1.61 * Math.sin(yaw) + 0.126 * Math.cos(yaw),
+        0.51,
+        z - 1.61 * Math.cos(yaw) + 0.126 * Math.sin(yaw),
+      );
       water.visible = bank < 145;
-      if (Math.abs(s.yaw + s.look - previousLook) > 0.22) {
+      if (
+        Math.abs(camera.rotation.y - previousLook) + Math.abs(camera.rotation.x - previousPitch) >
+        (bank < 12 ? 0.05 : 0.16)
+      ) {
         moveCamera = true;
-        previousLook = s.yaw + s.look;
+        previousLook = camera.rotation.y;
+        previousPitch = camera.rotation.x;
       }
       // Only props use the local shadow map. Use a stable projection until
       // the visitor moves out of its central region.

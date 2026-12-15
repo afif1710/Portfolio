@@ -188,6 +188,61 @@ a,
 .tools {
   gap: 5px;
 }
+.top.night {
+  background: linear-gradient(#061020e0, #07152388 46%, transparent);
+}
+.time-switch {
+  --size: 29px;
+  gap: 0;
+  position: relative;
+  border: 1px solid #fff7;
+  border-radius: 30px;
+  padding: 3px;
+  background: #0c211c99;
+  backdrop-filter: blur(12px);
+  margin-right: 6px;
+  min-height: 36px;
+}
+.time-switch::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #ffe3a8;
+  box-shadow: 0 1px 3px #0004;
+}
+.time-switch[aria-checked='true'] {
+  background: #10243d;
+}
+.time-switch[aria-checked='true']::before {
+  transform: translateX(100%);
+  background: #e5edff;
+}
+.time-switch svg {
+  position: relative;
+  padding: 6px;
+  width: var(--size);
+  height: var(--size);
+}
+.time-switch[aria-checked='false'] svg:first-child,
+.time-switch[aria-checked='true'] svg:last-child {
+  color: #142822;
+}
+.time-switch:hover {
+  border-color: #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .time-switch::before {
+    transition:
+      transform 0.24s ease,
+      background 0.24s ease;
+  }
+  .time-switch svg {
+    transition: color 0.24s ease;
+  }
+}
 .circle {
   width: 41px;
   height: 41px;
@@ -782,12 +837,34 @@ kbd {
     width: 49px;
   }
 }
+@media (max-width: 450px) {
+  .time-switch {
+    --size: 26px;
+    margin-right: 0;
+  }
+  .time-switch svg {
+    padding: 5px;
+  }
+  .tools {
+    gap: 3px;
+  }
+}
+@media (max-width: 386px) {
+  .tools .map-link {
+    font-size: 0;
+    gap: 0;
+    padding: 8px 10px;
+  }
+}
 @media (max-width: 370px) {
   .identity {
     font-size: 20px;
   }
   .identity small {
     font-size: 8.5px;
+  }
+  .tools .map-link {
+    padding-inline: 8px;
   }
   .arrival .pill {
     padding: 10px 12px;
@@ -798,6 +875,11 @@ kbd {
   }
   .context .pill {
     max-width: 95vw;
+  }
+}
+@media (max-width: 330px) {
+  .top {
+    padding-inline: 10px;
   }
 }
 @media (max-width: 780px) and (max-height: 550px) {

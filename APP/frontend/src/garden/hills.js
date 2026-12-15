@@ -3,7 +3,7 @@ import { TAU } from './layout';
 
 // Three continuous ridges outside the walkable boundary. Each one has its
 // own relief and tree line, so gaps open and close as you cross the lake.
-export function woodedHills(scene, grove, ground) {
+export function woodedHills(scene, grove, ground, dusk) {
   const slopes = [],
     tint = [],
     indices = [],
@@ -103,12 +103,13 @@ export function woodedHills(scene, grove, ground) {
     vec3 fog=mix(vec3(.215,.332,.391),vec3(.415,.551,.71),smoothstep(300.,1160.,dist));
     float mist=.33*(1.-smoothstep(0.,145.,world.y));
     gl_FragColor=vec4(mix(rgb,fog,clamp(air+mist,0.,.96)),1.);
+    gl_FragColor.rgb*=mix(vec3(1.),vec3(.044,.089,.179),dusk);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   `;
   function material(forest) {
     return new T.ShaderMaterial({
-      uniforms: { tex: { value: forest ? grove : ground } },
+      uniforms: { dusk, tex: { value: forest ? grove : ground } },
       side: T.DoubleSide,
       vertexColors: true,
       vertexShader: `
@@ -121,6 +122,7 @@ export function woodedHills(scene, grove, ground) {
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
       fragmentShader: `
+        uniform float dusk;
         uniform sampler2D tex;
         varying vec3 world, tint;
         varying vec2 coord;
