@@ -1,5 +1,5 @@
 import { bakeCanopy } from './sunlight';
-import { blendLevels, makeRanges, upload, viewSlope } from './foliage';
+import { detailLevel, upload, viewSlope } from './foliage';
 const ASSETS = '/garden/trees/';
 const TURN = Math.PI * 2;
 const PHYLLOTAXIS = Math.PI * (3 - Math.sqrt(5));
@@ -421,7 +421,6 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
       );
     };
   });
-  for (const m of new Set([...Object.values(wood), foliage])) blendLevels(m);
   return { wood, foliage };
 }
 
@@ -622,7 +621,6 @@ export function createTrees(T, scene, layout, compact = false) {
     `,
     );
   };
-  const distant = blendLevels(backdrop);
   const { placements, colliders, labels } = plantGarden(T, layout);
   const layers = new Map();
   const branches = new Map();
@@ -639,7 +637,6 @@ export function createTrees(T, scene, layout, compact = false) {
     mesh.setColorAt(0, fruitColor);
     mesh.layers.enable(1);
     mesh.receiveShadow = detail && material !== materials.foliage;
-    if (material !== fruitSurface) mesh.ranges = makeRanges(T, mesh, count);
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     root.add(mesh);
@@ -660,7 +657,7 @@ export function createTrees(T, scene, layout, compact = false) {
         batch(foliage, materials.foliage, count, detail),
       ];
     });
-    variants.push([batch(skyline(T, kind), distant, count, false)]);
+    variants.push([batch(skyline(T, kind), backdrop, count, false)]);
     layers.set(kind, variants);
   }
 
@@ -691,27 +688,20 @@ export function createTrees(T, scene, layout, compact = false) {
       const dx = tree.x - x,
         dz = tree.z - z;
       const d2 = dx * dx + dz * dz;
-      if (d2 > 365 * 365) continue;
+      const shift = Math.sin(tree.x * 1.27 + tree.z * 0.51);
+      if (d2 > (346 + 16 * shift) ** 2) continue;
       const dist = Math.sqrt(d2),
         along = vx * dx + vz * dz;
       if (dist > 21 && along < dist * slope - tree.radius * 1.8 - 4) continue;
-      // Per-tree ranges stay fixed during a visit. Changing render scale
-      // cannot replace a whole row of trees in a single frame.
-      const shift = Math.sin(tree.x * 1.27 + tree.z * 0.51);
-      const near = (compact ? 13 : 15.5) + shift * 2;
-      const far = (compact ? 40 : 48) + shift * 6;
-      const models = layers.get(tree.kind);
-      function show(level, start, end, fade, finish) {
-        for (const mesh of models[level]) {
-          const i = mesh.count++;
-          mesh.setMatrixAt(i, tree.transform);
-          mesh.setColorAt(i, tree.color);
-          mesh.ranges.setXYZW(i, start, end, fade, finish);
-        }
+      // Select the trunk and crown together, including in pond reflections.
+      const near = (compact ? 15 : 18) + shift * 2;
+      const far = (compact ? 45 : 53) + shift * 6;
+      tree.level = detailLevel(tree.level, dist, near, far, 1.6);
+      for (const mesh of layers.get(tree.kind)[tree.level]) {
+        const i = mesh.count++;
+        mesh.setMatrixAt(i, tree.transform);
+        mesh.setColorAt(i, tree.color);
       }
-      if (dist < near + 6.5) show(0, -2, -1, near, near + 5);
-      if (dist >= near - 1.5 && dist < far + 12.5) show(1, near, near + 5, far, far + 11);
-      if (dist >= far - 1.5) show(2, far, far + 11, 314, 362);
       if (tree.fruit && d2 < 17 * 17) {
         const { width, height, color } = tree.fruit;
         fruitPose.scale.set(width, height, width).multiplyScalar(Math.min(1, (17 - dist) * 0.22));
@@ -730,7 +720,6 @@ export function createTrees(T, scene, layout, compact = false) {
       if (!mesh.count) continue;
       upload(mesh.instanceMatrix, mesh.count);
       upload(mesh.instanceColor, mesh.count);
-      if (mesh.ranges) upload(mesh.ranges, mesh.count);
     }
   }
   function dispose() {
@@ -740,7 +729,7 @@ export function createTrees(T, scene, layout, compact = false) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
-    for (const material of new Set([...Object.values(materials.wood), materials.foliage, distant])) {
+    for (const material of new Set([...Object.values(materials.wood), materials.foliage, backdrop])) {
       material.map.dispose();
       material.normalMap?.dispose();
       material.dispose();
@@ -761,8 +750,14 @@ export function createTrees(T, scene, layout, compact = false) {
         if (!forks || Math.hypot(p.x / 360, p.z / 265) > 1.01) continue;
         // Use the same scale, lean and azimuth as the tree instance.
         const best = forks[Math.abs(Math.floor(p.x * 73 + p.z * 11)) % forks.length];
-        const seat = best.clone().applyMatrix4(p.transform);
-        if (seat.y - layout.height(seat.x, seat.z) > 1.4) perches.push(seat);
+        const seats = [best];
+        if (layout.pathDistance(p.x, p.z, true) < 14 || layout.shoreDistance(p.x, p.z) < 20) {
+          for (const fork of forks.slice(0, 3)) if (fork !== best) seats.push(fork);
+        }
+        for (const fork of seats) {
+          const seat = fork.clone().applyMatrix4(p.transform);
+          if (seat.y - layout.height(seat.x, seat.z) > 1.4) perches.push(seat);
+        }
       }
       return perches;
     },

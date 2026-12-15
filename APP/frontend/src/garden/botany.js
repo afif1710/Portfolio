@@ -1,4 +1,4 @@
-import { blendLevels, makeRanges, upload, viewSlope } from './foliage';
+import { detailLevel, upload, viewSlope } from './foliage';
 const ASSETS = '/garden/botany/';
 const TAU = Math.PI * 2;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
@@ -20,7 +20,7 @@ const plants = [
   ['Oxeye daisy', 'daisy', 0.57, 0.049, '#fffdf0', 22],
   ['Coneflower', 'cone', 0.84, 0.069, '#c266aa', 15],
   ['Black-eyed Susan', 'cone', 0.74, 0.064, '#ffc216', 14],
-  ['Sunflower', 'sunflower', 1.63, 0.15, '#faba19', 29],
+  ['Sunflower', 'sunflower', 1.63, 0.15, '#ffb308', 32],
   ['Marigold', 'double', 0.4, 0.046, '#ff921c', 14],
   ['Cornflower', 'double', 0.77, 0.039, '#5d74cf', 12],
   ['Lavender', 'spike', 0.68, 0.016, '#9683e0', 11],
@@ -30,7 +30,7 @@ const plants = [
   ['Foxglove', 'bell', 1.16, 0.034, '#df89ba', 13],
   ['Bluebell', 'bell', 0.41, 0.023, '#8176c7', 7],
   ['Lupine', 'spike', 0.92, 0.026, '#aa6fc1', 18],
-  ['Hydrangea', 'panicle', 1.13, 0.13, '#b7b7ef', 5],
+  ['Hydrangea', 'panicle', 1.13, 0.13, '#94a0e5', 5],
   ['Snowball viburnum', 'panicle', 1.36, 0.109, '#f3eed6', 5],
   ['Tulip', 'tulip', 0.51, 0.056, '#fb7b57', 6],
   ['Daylily', 'star', 0.84, 0.092, '#ed7b32', 6],
@@ -65,7 +65,7 @@ const plants = [
 
 // All surfaces share a texture atlas. Each blade has a crease, a slight twist
 // and a weighted tip. A flower head uses its own tilted coordinate system.
-function specimen(T, plant, random) {
+function specimen(T, plant, random, simplified = false) {
   const { name, form, height, radius, count, tint } = plant;
   const { sin, cos, PI } = Math;
   const positions = [],
@@ -83,7 +83,7 @@ function specimen(T, plant, random) {
   const vertex = new T.Vector3();
   const tone = new T.Color();
   const axis = new T.Vector3();
-  let leafSeat, nectar;
+  let nectar;
 
   function surface(across, length, tile, point) {
     const offset = positions.length / 3;
@@ -114,35 +114,52 @@ function specimen(T, plant, random) {
       tone.copy(color).multiplyScalar(0.67 + 0.33 * t);
     });
   }
-  function bead(center, w, h, color, slices = 5) {
-    surface(slices, w < 0.007 ? 2 : 3, 8, (u, t) => {
+  function bead(center, w, h, color, slices = 5, rotation) {
+    surface(simplified && w < 0.027 ? 4 : slices, simplified || w < 0.007 ? 2 : 3, 8, (u, t) => {
       const r = w * sin(t * PI);
-      vertex.set(r * cos(TAU * u), -h * cos(t * PI), r * sin(TAU * u)).add(center);
+      vertex.set(r * cos(TAU * u), -h * cos(t * PI), r * sin(TAU * u));
+      if (rotation) vertex.applyQuaternion(rotation);
+      vertex.add(center);
       tone.copy(color).multiplyScalar(0.56 + 0.51 * t);
     });
   }
   function blade(base, angle, reach, rise, width, arc, narrow = false) {
     const twist = (random() - 0.5) * 1.05;
     const pigment = leaf.clone().lerp(shadow, random() * 0.43);
-    surface(2, narrow ? 3 : 4, narrow ? 6 : 4, (u, t) => {
-      const a = angle + twist * t * t;
-      const profile = narrow
-        ? 0.33 + 0.67 * sin(t * PI * 0.92) ** 0.7 - 0.48 * t ** 3
-        : 0.04 + 0.96 * sin(PI * t) ** 0.78;
-      const edge = (2 * u - 1) * width * profile * (0.97 + 0.048 * sin(t * 24 + angle + u * 3.9));
-      const distance = reach * (narrow ? t * t : t);
-      vertex
-        .set(
-          distance * cos(a) - edge * sin(a),
-          rise * t + arc * t * (1 - t) * 4 + Math.abs(edge) * 0.25 + edge * twist,
-          distance * sin(a) + edge * cos(a),
-        )
-        .add(base);
-      if (u === 0.5 && t === 0.5 && width > 0.021 && (!leafSeat || vertex.y > leafSeat.y)) {
-        leafSeat = { x: vertex.x, y: vertex.y, z: vertex.z, angle: a, tilt: Math.atan2(rise, reach) };
-      }
-      tone.copy(pigment).multiplyScalar(0.52 + t * 0.54 + u * 0.14 + 0.09 * sin(t * 3.4 + angle * 6));
-    });
+    // A broad blade needs a rounded shoulder and a tapering, slightly
+    // drooping point. Keep the finer lawn blades on the cheaper mesh.
+    const broad = !narrow && width > 0.046;
+    const heart = broad && form === 'sunflower';
+    surface(
+      simplified ? 1 : broad ? 4 : 2,
+      simplified ? 3 : narrow ? 3 : heart ? 9 : broad ? 6 : 4,
+      narrow ? 6 : 4,
+      (u, t) => {
+        const a = angle + twist * t * t;
+        const profile = narrow
+          ? 0.33 + 0.67 * sin(t * PI * 0.92) ** 0.7 - 0.48 * t ** 3
+          : heart
+            ? 0.026 + 1.21 * sin(PI * t ** 0.74) ** 0.79 * (1.16 - 0.36 * t)
+            : 0.04 + 0.96 * sin(PI * t) ** 0.78;
+        const edge = (2 * u - 1) * width * profile * (0.97 + 0.048 * sin(t * 24 + angle + u * 3.9));
+        const distance = reach * (narrow ? t * t : t) - (heart ? Math.abs(edge) * 0.48 * (1 - t) : 0);
+        const camber = broad
+          ? width *
+            (0.095 * sin(17 * t + angle + u * 4) * (2 * u - 1) ** 2 * profile -
+              0.44 * t ** 4 +
+              0.17 * sin(PI * t) * sin(angle))
+          : 0;
+        vertex
+          .set(
+            distance * cos(a) - edge * sin(a),
+            rise * t + arc * t * (1 - t) * 4 + Math.abs(edge) * 0.25 + edge * twist + camber,
+            distance * sin(a) + edge * cos(a),
+          )
+          .add(base);
+        tone.copy(pigment).multiplyScalar(0.52 + t * 0.54 + u * 0.14 + 0.09 * sin(t * 3.4 + angle * 6));
+        if (broad) tone.lerp(shadow, 0.12 + 0.16 * sin(t * PI + angle) ** 2);
+      },
+    );
   }
   function disk(base, angle, reach, lift, r) {
     const end = base.clone().add(new T.Vector3(cos(angle) * reach, lift, sin(angle) * reach));
@@ -166,6 +183,7 @@ function specimen(T, plant, random) {
     const heart = new T.Color(centerColor);
     const core =
       radius * ({ sunflower: 0.49, cone: 0.27, daisy: 0.23, double: 0.18, iris: 0.075 }[form] || 0.16);
+    const sunflower = form === 'sunflower';
     const soft = ['poppy', 'rose', 'hibiscus', 'tulip'].includes(form);
     for (let layer = 0; layer < layerCount; layer++) {
       const ring = count - (layerCount > 2 ? layer : 0);
@@ -174,65 +192,132 @@ function specimen(T, plant, random) {
         const a = phase + ((p + random() * 0.16) * TAU) / ring;
         const opening = (random() - 0.5) * (form === 'lily' ? 0.21 : 0.45);
         const length = radius * (0.92 + random() * 0.16) * (1 - layer * 0.155);
-        const width = length * (soft ? 1.48 : 1.1) * sin(PI / ring);
+        const width = length * (soft ? 1.48 : sunflower ? 1.23 : 1.1) * sin(PI / ring);
         const hue = bloom.clone().lerp(white, random() * 0.047);
         const iris = form === 'iris';
         const uprightPetal = iris && p % 2 === 0;
         const cup = form === 'tulip' ? 1.08 : form === 'rose' ? 0.53 + layer * 0.29 : layer * 0.24;
-        const fall = ['cone', 'star', 'sunflower', 'hibiscus'].includes(form) ? 0.56 : 0.18;
+        const fall = sunflower
+          ? 0.38 + 0.11 * sin(p * 2.9)
+          : ['cone', 'star', 'hibiscus'].includes(form)
+            ? 0.56
+            : 0.18;
         const openingHeight = opening + cup + (uprightPetal ? 0.89 : 0);
         const edgeCurl = form === 'rose' ? -0.185 : iris ? 0.32 : 0.19;
         const wide = soft || iris || form === 'star';
         // Outer petals define the silhouette. Spend fewer triangles on the tight centre.
-        surface(soft && !layer ? 7 : wide ? 5 : 3, wide && layer < 2 ? 5 : 3, 5, (u, t) => {
-          const side = u * 2 - 1;
-          const sweep = a + (layerCount > 1 ? 0.25 : 0.075) * t;
-          const shape = soft ? 0.09 + 0.91 * sin(t * 2.48) ** 0.84 : 0.095 + 0.91 * sin(t * PI) ** 0.72;
-          // Unfurl the rim unevenly, with fine folds converging at the throat.
-          const fold = sin(u * 18 + a * 3 + t * 1.2);
-          const offset = side * width * shape * (1 + 0.07 * fold * t * t);
-          const curl = length * (1 - t * 0.46 * cup) * t;
-          const extent =
-            (core * 0.57 + curl * (1 - (core / radius) * 0.65)) * (1 - side * side * t ** 3 * 0.17);
-          let lift = 0.36 * t - fall * t ** 3 + openingHeight * t;
-          if (iris && !uprightPetal) lift -= t ** 3 * 0.66;
-          if (form === 'rose')
-            lift += 0.16 * sin(t * PI) - 0.18 * t ** 4 + 0.086 * sin(a * 2 + u * 7.5) * t ** 3;
-          if (form === 'tulip') lift += 0.19 * t;
-          lift += side * side * shape * edgeCurl + 0.08 * side * t + 0.043 * t * sin(u * 10 + a);
-          lift += (soft ? 0.034 : 0.029) * fold * t * t + 0.044 * side * side * sin(a + 3 * t);
-          vertex.set(
-            extent * cos(sweep) - offset * sin(sweep),
-            lift * length,
-            extent * sin(sweep) + offset * cos(sweep),
-          );
-          vertex.applyQuaternion(rotation).add(center);
-          tone
-            .copy(hue)
-            .lerp(white, 0.095 * t ** 4)
-            .multiplyScalar((0.26 + 0.85 * Math.sqrt(t)) * (1 - 0.048 * layer + 0.044 * fold));
-          if (form === 'hibiscus') {
-            tone.lerp(throat, 0.86 * (1 - t) ** 4);
-            tone.lerp(white, 0.117 * (u - 0.47) ** 2 * t);
-          }
-          if (iris) {
-            tone.lerp(throat, 0.36 * (1 - t));
-            if (!uprightPetal) {
-              const flame = Math.max(0, 1 - Math.abs(side) * 2.15);
-              tone.lerp(white, flame * (1 - t * t));
-              tone.lerp(pollen, flame ** 2 * Math.max(0, 1.3 - t * 1.5));
+        surface(
+          simplified ? (wide ? 2 : 1) : soft && !layer ? 7 : wide ? 5 : 3,
+          simplified ? 2 : (wide || sunflower) && layer < 2 ? 5 : 3,
+          5,
+          (u, t) => {
+            const side = u * 2 - 1;
+            const sweep = a + (layerCount > 1 ? 0.25 : 0.075) * t;
+            const shape = sunflower
+              ? 0.11 + 0.86 * sin(t * 3.02) ** 0.53
+              : soft
+                ? 0.09 + 0.91 * sin(t * 2.48) ** 0.84
+                : 0.095 + 0.91 * sin(t * PI) ** 0.72;
+            // Unfurl the rim unevenly, with fine folds converging at the throat.
+            const fold = sin(u * 18 + a * 3 + t * 1.2);
+            const offset = side * width * shape * (1 + 0.07 * fold * t * t);
+            const curl = length * (1 - t * 0.46 * cup) * t;
+            const extent =
+              (core * 0.57 + curl * (1 - (core / radius) * 0.65)) * (1 - side * side * t ** 3 * 0.17);
+            let lift = 0.36 * t - fall * t ** 3 + openingHeight * t;
+            if (iris && !uprightPetal) lift -= t ** 3 * 0.66;
+            if (form === 'rose')
+              lift += 0.16 * sin(t * PI) - 0.18 * t ** 4 + 0.086 * sin(a * 2 + u * 7.5) * t ** 3;
+            if (form === 'tulip') lift += 0.19 * t;
+            lift += side * side * shape * edgeCurl + 0.08 * side * t + 0.043 * t * sin(u * 10 + a);
+            lift += (soft ? 0.034 : 0.029) * fold * t * t + 0.044 * side * side * sin(a + 3 * t);
+            vertex.set(
+              extent * cos(sweep) - offset * sin(sweep),
+              lift * length,
+              extent * sin(sweep) + offset * cos(sweep),
+            );
+            vertex.applyQuaternion(rotation).add(center);
+            tone
+              .copy(hue)
+              .lerp(white, (sunflower ? 0.024 : 0.095) * t ** 4)
+              .multiplyScalar((0.26 + 0.85 * Math.sqrt(t)) * (1 - 0.048 * layer + 0.044 * fold));
+            if (sunflower) {
+              tone.g *= 0.63 + 0.5 * t;
+              tone.b *= 0.32 + 0.51 * t;
             }
-          }
-          if (form === 'rose' || form === 'lotus' || form === 'lily') {
-            tone.lerp(throat, 0.22 * (1 - t) ** 2);
-            tone.lerp(white, (0.17 + 0.08 * fold) * t ** 4);
-          }
-        });
+            if (form === 'hibiscus') {
+              tone.lerp(throat, 0.86 * (1 - t) ** 4);
+              tone.lerp(white, 0.117 * (u - 0.47) ** 2 * t);
+            }
+            if (iris) {
+              tone.lerp(throat, 0.36 * (1 - t));
+              if (!uprightPetal) {
+                const flame = Math.max(0, 1 - Math.abs(side) * 2.15);
+                tone.lerp(white, flame * (1 - t * t));
+                tone.lerp(pollen, flame ** 2 * Math.max(0, 1.3 - t * 1.5));
+              }
+            }
+            if (form === 'rose' || form === 'lotus' || form === 'lily') {
+              tone.lerp(throat, 0.22 * (1 - t) ** 2);
+              tone.lerp(white, (0.17 + 0.08 * fold) * t ** 4);
+            }
+          },
+        );
       }
     }
     const coreLift = form === 'cone' ? core * 0.83 : core * 0.39;
     const top = center.clone().add(new T.Vector3(0, coreLift, 0).applyQuaternion(rotation));
-    bead(top, core, coreLift * 1.08, heart, 9);
+    // Keep the disc perpendicular to the flower's face even when the stem nods.
+    if (sunflower && simplified) {
+      bead(top, core * 1.04, coreLift * 1.13, heart, 11, rotation);
+    } else if (sunflower) {
+      bead(center, core * 0.98, core * 0.42, leaf, 14, rotation);
+      // Ribbed, overlapping bracts around the back of a nodding head.
+      for (let i = 0; i < 17; i++) {
+        const a = i * GOLDEN_ANGLE;
+        surface(2, 3, 4, (u, t) => {
+          const lobe = (2 * u - 1) * sin(t * PI) * 0.31;
+          const r = 0.08 + t * (1.12 + 0.12 * cos(i * 3.1));
+          vertex
+            .set(
+              r * cos(a) - lobe * sin(a),
+              -0.47 + 0.52 * t * t + 0.26 * Math.abs(lobe),
+              r * sin(a) + lobe * cos(a),
+            )
+            .multiplyScalar(core)
+            .applyQuaternion(rotation)
+            .add(center);
+          tone
+            .copy(leaf)
+            .lerp(shadow, 0.45 + 0.23 * sin(a * 3))
+            .multiplyScalar(0.42 + 0.68 * t);
+        });
+      }
+      const ochre = new T.Color('#c17220');
+      surface(28, 7, 8, (u, t) => {
+        const a = TAU * u + t * 1.8;
+        const speck = cos(a * 13 - t * 21) * sin(7 * a + 37 * t);
+        const dome = 0.68 - 0.33 * t ** 3 + 0.076 * speck;
+        vertex
+          .set(core * t * cos(a), core * dome, core * t * sin(a))
+          .applyQuaternion(rotation)
+          .add(center);
+        tone
+          .copy(heart)
+          .lerp(ochre, t ** 3 * 0.78)
+          .multiplyScalar(0.5 + 0.33 * speck + 0.32 * t);
+      });
+      // Small pollen tips spiralling out to the rim.
+      for (let i = 0; i < 68; i++) {
+        const a = i * GOLDEN_ANGLE,
+          r = Math.sqrt((i + 2) / 70);
+        const floret = new T.Vector3(r * cos(a), 0.69 - 0.33 * r ** 3, r * sin(a))
+          .multiplyScalar(core)
+          .applyQuaternion(rotation)
+          .add(center);
+        bead(floret, 0.0039, 0.005, r > 0.86 && i % 3 ? ochre : heart, 3, rotation);
+      }
+    } else bead(top, core, coreLift * 1.08, heart, 9, rotation);
     if (!nectar) {
       const lift =
         radius *
@@ -241,6 +326,7 @@ function specimen(T, plant, random) {
         .clone()
         .add(new T.Vector3(0, Math.max(coreLift * 2.06, lift), 0).applyQuaternion(rotation));
     }
+    if (simplified) return;
     if (form === 'hibiscus' || form === 'star') {
       const pistil = form === 'hibiscus';
       for (let i = 0; i < (pistil ? 1 : 6); i++) {
@@ -259,7 +345,7 @@ function specimen(T, plant, random) {
             bead(t, 0.0024, 0.0024, pollen, 3);
           }
       }
-    } else if (!['tulip', 'rose', 'double', 'iris'].includes(form)) {
+    } else if (!sunflower && !['tulip', 'rose', 'double', 'iris'].includes(form)) {
       for (let i = 0; i < 15; i++) {
         const a = i * GOLDEN_ANGLE,
           r = core * Math.sqrt((i + 0.5) / 15);
@@ -296,14 +382,32 @@ function specimen(T, plant, random) {
     }
   }
   function florets(center, r, n, size) {
+    // A shaded mass of young florets sits behind the open outer ring.
+    // Preserve the scalloped silhouette without showing sky through the head.
+    surface(simplified ? 10 : 17, simplified ? 4 : 7, 8, (u, t) => {
+      const a = TAU * u,
+        b = 2.15 * t;
+      const ridges = sin(9 * a + 3 * b) * sin(13 * b + 2 * a);
+      const d = r * (0.91 + 0.055 * ridges);
+      vertex.set(cos(a) * d * sin(b), d * cos(b), sin(a) * d * sin(b)).add(center);
+      tone.copy(bloom).multiplyScalar(0.56 - 0.34 * t + 0.081 * ridges);
+    });
     for (let i = 0; i < n; i++) {
+      if (simplified && i % 3 === 1) {
+        // Consume the floret tint so the next branch has the same pose.
+        random();
+        continue;
+      }
       const angle = i * GOLDEN_ANGLE,
         y = 1 - (i / n) * 1.29,
         width = Math.sqrt(1 - y * y);
       const direction = new T.Vector3(cos(angle) * width, y, sin(angle) * width);
       const point = center.clone().addScaledVector(direction, r);
       const rotation = new T.Quaternion().setFromUnitVectors(upright, direction);
-      const tint = bloom.clone().lerp(white, random() * 0.31);
+      const tint = bloom
+        .clone()
+        .lerp(white, random() * 0.21)
+        .multiplyScalar(0.78 + 0.17 * y);
       const turn = angle * 0.71;
       const base = positions.length / 3;
       // Each floret is a shallow cup with four rounded sepals. A shared
@@ -319,12 +423,13 @@ function specimen(T, plant, random) {
         uv.push((2.5 + 0.42 * u) / 3, (1.5 + 0.42 * v) / 3);
       }
       add(0, 0, 0.165, 0.64, tint);
-      const segments = 24;
+      // Keep each floret centred on the same branch at both detail levels.
+      const segments = simplified ? 8 : 20;
       for (let j = 0; j < segments; j++) {
         const theta = (TAU * j) / segments;
         const a = theta + turn;
         const lobe = Math.sin(theta * 2) ** 2;
-        const reach = 0.42 + 0.62 * Math.sqrt(lobe) + 0.06 * sin(3 * theta + angle);
+        const reach = (simplified ? 0.75 : 0.48) + 0.62 * Math.sqrt(lobe) + 0.06 * sin(3 * theta + angle);
         const lift = 0.15 + 0.27 * reach + 0.12 * sin(3 * a) + 0.1 * cos(6 * theta + angle);
         add(reach * cos(a), reach * sin(a), lift, 0.77 + 0.25 * lobe + 0.14 * cos(a), tint);
         indices.push(base, base + 1 + ((j + 1) % segments), base + 1 + j);
@@ -466,13 +571,22 @@ function specimen(T, plant, random) {
       }
     }
   }
+  // Restore pigment lost to translucency and highlight compression. Restrict
+  // the adjustment to the petal tile and taper it out for whites and creams.
+  // Doing it once per specimen also gives the baked distant views the same hue.
+  for (let i = 0, j = 0; i < uv.length; i += 2, j += 3) {
+    if (uv[i] < 2 / 3 || uv[i + 1] < 1 / 3 || uv[i + 1] > 2 / 3) continue;
+    const peak = Math.max(colors[j], colors[j + 1], colors[j + 2]);
+    const low = Math.min(colors[j], colors[j + 1], colors[j + 2]);
+    const amount = Math.min(1, Math.max(0, ((peak - low) / peak - 0.18) * 1.65));
+    for (let c = j; c < j + 3; c++) colors[c] *= 1 + amount * ((0.62 * colors[c]) / peak - 0.35);
+  }
   const mesh = new T.BufferGeometry();
   mesh.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   mesh.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   mesh.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   mesh.setIndex(indices);
   mesh.computeVertexNormals();
-  mesh.userData.leafSeat = leafSeat;
   mesh.userData.nectar = nectar;
   return mesh;
 }
@@ -580,12 +694,72 @@ const BIN = 10;
 const binKey = (x, z) => x * 1024 + z;
 const floating = (id) => id >= 42 && id <= 45;
 
-function plantGarden(layout, trunks) {
+// Naturalised swaths in gaps between the larger beds. Each has a taller
+// flowering spine and a lower ribbon along the path, with open lawn between.
+const borders = [
+  [9, 16],
+  [12, 15],
+  [20, 32],
+  [10, 26],
+  [13, 35],
+  [19, 36],
+  [8, 17],
+  [27, 29],
+];
+export function plantBorders(layout, place) {
+  const random = generator(7603);
+  for (const { line, width, type } of layout.paths) {
+    const inner = type === 'brick' || line.length === 2;
+    let next = 4 + random() * 5;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i];
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      const dx = (b.x - a.x) / length,
+        dz = (b.z - a.z) / length;
+      for (; next < length; next += inner ? 8 + random() * 6 : 15 + random() * 15) {
+        const side = random() < 0.5 ? -1 : 1;
+        const [tall, low] = borders[Math.floor(random() * borders.length)];
+        const half = 2.2 + random() * 2.1,
+          depth = 0.72 + random() * 0.48;
+        const count = Math.round(half * depth * (inner ? 25 : 18));
+        const curve = TAU * random();
+        for (let j = 0; j < count; j++) {
+          const r = Math.sqrt((j + 0.5) / count),
+            angle = curve + j * GOLDEN_ANGLE;
+          const u = half * r * Math.cos(angle) + 0.18 * random();
+          const v = depth * r * Math.sin(angle) + 0.16 * random();
+          const ripple = Math.sin(1.42 * u + curve);
+          const across = side * (width * 0.5 + depth + 0.42 + v + 0.24 * ripple);
+          const x = a.x + dx * (next + u) - dz * across;
+          const z = a.z + dz * (next + u) + dx * across;
+          if ((Math.abs(x) < 7 && z > 97 && z < 132) || !layout.isClear(x, z, 0.2)) continue;
+          const front = v < -0.12 + 0.28 * ripple;
+          place(front ? low : tall, x, z, (front ? 0.69 : 0.91) + random() * 0.34);
+        }
+      }
+      next -= length;
+    }
+  }
+}
+
+function plantGarden(layout, trunks, lanterns) {
   const rand = generator(69331);
   const choose = (a) => a[Math.floor(rand() * a.length)];
   const occupied = new Set(),
     labels = [],
     bins = new Map();
+  const lights = new Map();
+  for (const lamp of lanterns) {
+    const bx = Math.floor(lamp.x / BIN),
+      bz = Math.floor(lamp.z / BIN);
+    for (let i = bx - 1; i <= bx + 1; i++)
+      for (let j = bz - 1; j <= bz + 1; j++) {
+        const key = binKey(i, j);
+        if (!lights.has(key)) lights.set(key, []);
+        lights.get(key).push(lamp);
+      }
+  }
   function add(id, x, y, z, scale, canLabel = true) {
     const key = binKey(Math.floor(x / BIN), Math.floor(z / BIN));
     let bin = bins.get(key);
@@ -593,13 +767,21 @@ function plantGarden(layout, trunks) {
       bin = [];
       bins.set(key, bin);
     }
-    const angle = TAU * rand();
+    // Mature sunflower heads tend to face the same morning light.
+    const angle = id === 14 ? (rand() - 0.5) * 2.75 + 0.36 * Math.sin(x - 0.7 * z) : TAU * rand();
     const light = 0.82 + rand() * 0.29 + 0.047 * Math.sin(x * 0.74 - z * 1.3);
     const shift = rand() * 0.25 - 0.125;
     // Break up identical profiles, including the distance at which nearby
     // specimens swap to the full curved petal geometry.
     const sx = scale * (0.94 + rand() * 0.14),
       sy = scale * (0.88 + rand() * 0.23);
+    // Grade tall stems down around the lamp glass and its ironwork.
+    if (
+      sy * plants[id].height > 1.15 &&
+      lights.get(key)?.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 0.57 ** 2)
+    ) {
+      id = 12;
+    }
     bin.push({
       id,
       x,
@@ -668,7 +850,7 @@ function plantGarden(layout, trunks) {
         if (occupied.has(key) || !layout.isClear(px, pz, 0.11)) continue;
         occupied.add(key);
         const low = entry ? Math.abs(px) < 2.94 + 0.19 * wave : d > 0.72 + 0.11 * wave;
-        const id = low ? edge : wave > 0.48 ? secondary : main;
+        const id = low ? (main === 14 && wave < 0.4 ? 16 : edge) : wave > 0.48 ? secondary : main;
         // Adjacent plants share light and soil, with a gentle variation
         // in height across a drift as well as between individual stems.
         const scale =
@@ -826,6 +1008,12 @@ function plantGarden(layout, trunks) {
       add(id, x, layout.height(x, z) - 0.035, z, 0.83 + rand() * 0.84, id < 51);
     }
   }
+  plantBorders(layout, (id, x, z, scale) => {
+    const key = Math.floor(x * 3.4) * 10000 + Math.floor(z * 3.4);
+    if (occupied.has(key)) return;
+    occupied.add(key);
+    add(id, x, layout.height(x, z) - 0.026, z, scale);
+  });
   return { bins, labels };
 }
 
@@ -874,6 +1062,24 @@ function swaying(material, clock, mode, hull) {
         float petal=${mode === 'shrub' ? '0.' : 'step(2.,tile.x)*step(1.,tile.y)*step(tile.y,2.)'};
         vec2 q=fract(tile);
         float ribs=sin(74.*q.x+3.*sin(7.*q.y+q.x*8.));
+        ${
+          mode === 'land'
+            ? `
+        // Side veins sweep toward the tip. Soften sub-pixel ribs as the
+        // blade recedes to avoid sparkling while cycling past a bed.
+        float detail=1.-smoothstep(.009,.072,length(fwidth(q)));
+        if(detail>0. && all(equal(floor(tile),vec2(1.)))){
+          float side=abs(q.x-.5)*2.;
+          float angle=q.y*(8.1+.9*q.y)-side*(1.62-.45*side)+.23*sin(9.*q.y);
+          float branch=abs(fract(angle)-.5);
+          float veins=(1.-smoothstep(.0,.076,branch))*(1.-side*.9);
+          float midrib=1.-smoothstep(.002,.034-.02*q.y,side);
+          float pleat=.043*cos(6.283*angle+1.5)*side+.028*sin(39.*angle+12.*side);
+          outgoingLight*=1.+detail*(pleat+.28*veins+.39*midrib);
+        }`
+            : ''
+        }
+
         float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
         float sunFacing=dot(normal,normalize(mat3(viewMatrix)*vec3(-.77,1.,-.54)));
         float through=max(0.,-sunFacing);
@@ -934,7 +1140,7 @@ function swaying(material, clock, mode, hull) {
     `,
     );
   };
-  return blendLevels(material);
+  return material;
 }
 
 function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, compact) {
@@ -966,7 +1172,6 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     m.setColorAt(0, tint);
     m.instanceColor.setUsage(T.DynamicDrawUsage);
     m.receiveShadow = true;
-    m.ranges = makeRanges(T, m, capacity);
     // Contact shade is baked into the bed once. Full petal geometry isn't
     // needed in the shadow pass, especially in tightly planted borders.
     m.castShadow = false;
@@ -990,31 +1195,45 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
       (compact ? 0.81 : 1);
     const model = batch(g, water ? pond : id >= 51 ? shrub : detail, compact ? 290 : 480);
     if (water) model.layers.enable(1);
-    return { model, w, h, center, range, water };
+    // Keep large flowers in 3D after their seeds and folds become smaller
+    // than a pixel. Reusing the seed holds the same heads on the same stems.
+    const plant = plants[id];
+    const middle =
+      !water && plant.radius >= 0.049
+        ? batch(specimen(T, plant, generator(5271 + id), true), detail, 640)
+        : null;
+    const middleRange = middle
+      ? Math.max(
+          range + 1.35,
+          (plant.form === 'sunflower' ? 12 : 5.2 + plant.radius * 18) * (compact ? 0.76 : 1),
+        )
+      : range;
+    // Reserve full-resolution florets for the first few metres. For the
+    // view edge, allow for the actual crown, wind and the next camera step.
+    const fullRange = middle ? Math.max(compact ? 2.15 : 2.7, range * 0.8) : range;
+    const radius = w * 0.6 + 0.24 * max.y ** 2;
+    return { model, middle, w, h, center, range: fullRange, middleRange, radius };
   });
   const reach = compact ? 69 : 92;
   function write(p, distance) {
     const { x, y, z, id, cos, sin, sy, red, green, blue, lod } = p;
-    const { model, w, h, center, range, water } = species[id];
-    const end = range * lod + (water ? 1.5 : 0.44),
-      start = end - (water ? 2.9 : 1.32);
-    const far = reach * lod;
-    if (distance > far + 0.9) return;
+    if (distance > reach * lod) return;
+    const { model, middle, w, h, center, range, middleRange } = species[id];
+    p.level = detailLevel(p.level, distance, range * lod, middleRange * lod, 0.32);
+    const chosen = p.level === 0 ? model : p.level === 1 ? middle : null;
     tint.setRGB(red, green, blue);
-    if (distance <= end + 0.58 && model.count < model.instanceMatrix.count) {
+    if (chosen && chosen.count < chosen.instanceMatrix.count) {
       matrix.set(cos, 0, sin, x, 0, sy, 0, y, -sin, 0, cos, z, 0, 0, 0, 1);
-      model.setMatrixAt(model.count, matrix);
-      model.setColorAt(model.count, tint);
-      model.ranges.setXYZW(model.count++, -2, -1, start, end);
+      chosen.setMatrixAt(chosen.count, matrix);
+      chosen.setColorAt(chosen.count++, tint);
+      return;
     }
-    if (distance < start - 0.58 || borders.count >= limit) return;
-    const m = borders,
-      i = m.count++;
+    if (borders.count >= limit) return;
+    const i = borders.count++;
     slots.setXY(i, id % 8, 6 - Math.floor(id / 8));
     matrix.set(cos * w, 0, sin * w, x, 0, sy * h, 0, y + center * sy, -sin * w, 0, cos * w, z, 0, 0, 0, 1);
-    m.setMatrixAt(i, matrix);
-    m.setColorAt(i, tint);
-    m.ranges.setXYZW(i, start, end, far - 17, far);
+    borders.setMatrixAt(i, matrix);
+    borders.setColorAt(i, tint);
   }
   function paint(bins, x, z, yaw, slope = 0) {
     for (const mesh of batches) mesh.count = 0;
@@ -1039,7 +1258,8 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
               dz = plant.z - z,
               d2 = dx * dx + dz * dz;
             const d = Math.sqrt(d2);
-            if (dx * forwardX + dz * forwardZ < d * slope - 1.65) continue;
+            const pad = 0.5 + species[plant.id].radius * Math.max(plant.sy, 1.18);
+            if (dx * forwardX + dz * forwardZ < d * slope - pad) continue;
             write(plant, d);
           }
         }
@@ -1049,7 +1269,6 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
       if (mesh.visible) {
         upload(mesh.instanceMatrix, mesh.count);
         upload(mesh.instanceColor, mesh.count);
-        upload(mesh.ranges, mesh.count);
       }
     }
     if (borders.count) upload(slots, borders.count);
@@ -1067,12 +1286,12 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
   return { paint, dispose, hull };
 }
 
-export function createBotany(THREE, scene, layout, trunks = []) {
+export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
   const group = new THREE.Group();
   group.name = 'Garden planting';
   scene.add(group);
   const clock = { value: 0 };
-  const { bins, labels } = plantGarden(layout, trunks);
+  const { bins, labels } = plantGarden(layout, trunks, lanterns);
   const compact =
     typeof matchMedia !== 'undefined' && matchMedia('(max-width: 780px), (pointer: coarse)').matches;
   const loader = new THREE.TextureLoader();
@@ -1148,12 +1367,11 @@ export function createBotany(THREE, scene, layout, trunks = []) {
       }
     return Array.from(heads.values(), (stem) => {
       const { height, form, radius } = plants[stem.id];
-      const { leafSeat, nectar } = landingSites[stem.id];
+      const { nectar } = landingSites[stem.id];
       const lift = form === 'panicle' ? 0.95 : 0.28;
       return {
         stem,
         height: nectar?.y ?? height,
-        leaf: leafSeat,
         water: floating(stem.id),
         x: nectar ? stem.x + nectar.x * stem.cos + nectar.z * stem.sin : stem.label.x,
         y: nectar ? stem.y + nectar.y * stem.sy : stem.label.y + lift * radius * stem.sy,

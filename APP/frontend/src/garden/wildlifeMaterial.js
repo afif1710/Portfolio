@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { wingPatterns } from './wingPatterns';
 
-// Per-instance pose holds wing extension, stroke, head turn, and visibility.
+// Per-instance pose holds wing extension, stroke, head turn (or flash intensity), and visibility.
 // Reuse the garden's canopy shading, lamplight, fog, and colour management.
 export function wildlifeMaterial() {
   const material = new T.MeshLambertMaterial({ map: wingPatterns(), vertexColors: true, side: T.DoubleSide });
@@ -12,7 +12,7 @@ export function wildlifeMaterial() {
       attribute vec3 extended,extendedNormal;
       attribute float part;
       attribute vec4 pose;
-      varying vec3 markings;
+      varying vec2 markings;
       varying float ventralSide;
       mat2 turnJoint(float a){
         float c=cos(a),s=sin(a);
@@ -24,7 +24,7 @@ export function wildlifeMaterial() {
           '#include <beginnormal_vertex>',
           `
       #include <beginnormal_vertex>
-      markings=vec3(pose.w,step(4.5,part),step(2.5,part)-step(4.5,part));
+      markings=vec2(step(4.5,part)*pose.z,step(2.5,part)-step(4.5,part));
       ventralSide=sign(position.x);
       vec3 point=mix(position,extended,pose.x);
       objectNormal=normalize(mix(normal,extendedNormal,pose.x));
@@ -44,17 +44,16 @@ export function wildlifeMaterial() {
         objectNormal.xy=flap*objectNormal.xy;
       }`,
         )
-        .replace('#include <begin_vertex>', 'vec3 transformed=point;');
+        .replace('#include <begin_vertex>', 'vec3 transformed=point*sqrt(pose.w);');
     shader.fragmentShader =
-      'varying vec3 markings; varying float ventralSide;\n' +
+      'varying vec2 markings; varying float ventralSide;\n' +
       shader.fragmentShader
         .replace(
           '#include <map_fragment>',
           `
-        if(markings.x<1. && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>markings.x)discard;
         #include <map_fragment>
         // Paler undersides, with a thin membrane that transmits skylight.
-        if(markings.z>.5){
+        if(markings.y>.5){
           float facing=abs(dot(normalize(vNormal),normalize(vViewPosition)));
           diffuseColor.rgb*=.9+.26*pow(1.-facing,2.);
           if(gl_FrontFacing==(ventralSide>0.))diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.17,.10),.16);
@@ -64,14 +63,14 @@ export function wildlifeMaterial() {
         .replace(
           '#include <opaque_fragment>',
           `
-        outgoingLight+=diffuseColor.rgb*(.12+.31*markings.z);
+        outgoingLight+=diffuseColor.rgb*(.12+.31*markings.y);
         #include <opaque_fragment>
       `,
         )
         .replace(
           '#include <tonemapping_fragment>',
           `
-        gl_FragColor.rgb+=vec3(.47,2.8,.07)*markings.y;
+        gl_FragColor.rgb+=vec3(.47,2.8,.07)*markings.x;
         #include <tonemapping_fragment>
       `,
         );

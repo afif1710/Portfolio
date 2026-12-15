@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { birdRoutes, bloomPosition, flowerRoutes } from './habitats';
+import { birdRoutes, bloomPosition, flash, flowerRoutes, nightFlight } from './habitats';
 import { butterfly, glowWorm, songbird } from './wildlifeModels';
 import { animalBatch, wildlifeMaterial } from './wildlifeMaterial';
 import { TAU } from './layout';
@@ -26,7 +26,7 @@ function greenLight(scene, capacity) {
         vec4 p=modelViewMatrix*vec4(position,1.);
         power=brightness;
         gl_Position=projectionMatrix*p;
-        gl_PointSize=clamp(109./max(1.,-p.z),8.,40.);
+        gl_PointSize=clamp(160./max(1.,-p.z),9.,42.);
       }
     `,
       fragmentShader: `
@@ -34,7 +34,7 @@ function greenLight(scene, capacity) {
       void main(){
         vec2 d=gl_PointCoord-.5;
         float r=dot(d,d);
-        gl_FragColor=vec4(.46,1.,.14,power*(.35*exp(-21.*r)+1.12*exp(-179.*r)));
+        gl_FragColor=vec4(.46,1.,.14,power*(.31*exp(-21.*r)+1.29*exp(-155.*r)));
       }
     `,
     }),
@@ -85,12 +85,12 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
   const birds = birdRoutes(trees.perches(), new Date().getMonth(), feeders);
   const { routes, worms } = flowerRoutes(flowers.flowerHeads());
   const material = wildlifeMaterial();
-  const glow = greenLight(scene, 48);
+  const glow = greenLight(scene, 96);
   const batches = {};
   const far = {};
   for (const kind of ['robin', 'goldfinch', 'blueTit', 'kingfisher']) {
     batches[kind] = animalBatch(scene, songbird(kind), material, 3, true);
-    far[kind] = animalBatch(scene, songbird(kind, true), material, compact ? 5 : 8, true);
+    far[kind] = animalBatch(scene, songbird(kind, true), material, compact ? 7 : 10, true);
   }
   for (let i = 0; i < 3; i++) {
     batches[i] = animalBatch(scene, butterfly(i), material, 5);
@@ -102,8 +102,9 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
     target = new T.Vector3(),
     view = new T.Vector3();
   const p = pose.position;
-  const birdFar = compact ? 26 : 34,
-    bugFar = compact ? 10 : 14;
+  const birdFar = compact ? 30 : 38,
+    bugFar = compact ? 10 : 14,
+    glowFar = compact ? 16 : 21;
   let lastTime = 0,
     insectClock = 0;
   let localBirds = [],
@@ -137,34 +138,61 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
   function song(route, time, camera, day, reduced) {
     phase(route, time, reduced);
     const { leg, progress: u, seed, kind } = route;
-    const { from, to, side } = leg;
-    if (!near(from, camera, birdFar + leg.travel * 6)) return;
+    const { from, to, side, crossing } = leg;
+    if (!crossing && !near(from, camera, birdFar + leg.travel * 6)) return;
     // When approached, take flight from the perch instead of letting the
     // rider clip through the bird. Leave the subsequent route intact.
     if (!reduced && route.wait > 0.58 && camera.position.distanceToSquared(from) < 2.55) {
       route.offset += route.wait - 0.58;
       route.wait = 0.58;
     }
-    const launch = smooth(u, 0, 0.16),
-      brake = smooth(u, 0.78, 1);
-    const travel = u * u * (3 - 2 * u);
+    // Fold wings in the last fraction of a second, independent of how
+    // long the flight was. This matters most on full pond crossings.
+    const remaining = (1 - u) * leg.travel;
+    const launch = smooth(-route.wait, 0, 0.58),
+      brake = 1 - smooth(remaining, 0, 0.78);
+    // Longer flights cruise at a steadier speed once clear of the branches.
+    const eased = u * u * (3 - 2 * u);
+    const travel = crossing
+      ? (u < 0.1 ? 5 * u * u : u > 0.9 ? 0.9 - 5 * (1 - u) ** 2 : u - 0.05) / 0.9
+      : eased;
     const arch = sin(PI * u);
-    const bearing = heading(from, to);
-    const bend = side * arch * leg.travel * 0.41;
+    let bearing = heading(from, to);
+    const bend = side * arch * Math.min(leg.travel * 0.41, 1.22);
     p.copy(from).lerp(to, travel);
     p.x += cos(bearing) * bend;
     p.z -= sin(bearing) * bend;
-    const size = (kind === 'blueTit' ? 1.02 : kind === 'kingfisher' ? 1.23 : 1.14) + 0.055 * sin(seed);
+    const size =
+      ((kind === 'blueTit' ? 1.02 : kind === 'kingfisher' ? 1.23 : 1.14) + 0.055 * sin(seed)) *
+      (crossing ? 1.24 : 1);
     const reach = Math.min(2.75, leg.travel * 0.69);
-    const flying = smooth(-route.wait, -0.105, 0.15) * (1 - smooth(u, 0.89, 1));
-    p.y += 0.045 * size + reach * arch - 0.042 * flying;
+    const flying = smooth(-route.wait, -0.105, 0.15) * smooth(remaining, 0, 0.33);
+    if (crossing) {
+      const dx = crossing.x - 0.5 * (from.x + to.x),
+        dz = crossing.z - 0.5 * (from.z + to.z);
+      const arc = travel * (1 - travel) * 4;
+      p.x += dx * arc;
+      p.z += dz * arc;
+      // Aim along the tangent as the bird banks. The return leg uses
+      // a different height so that it doesn't retrace its exact path.
+      bearing = atan2(from.x - to.x - 4 * dx * (1 - 2 * travel), from.z - to.z - 4 * dz * (1 - 2 * travel));
+      p.y += (crossing.y + 0.36 * sin(leg.phase) - p.y) * arc + 0.24 * sin(u * TAU * 1.72) * arch;
+    } else p.y += reach * arch;
+    // Clear the rider's head and the boat on a low approach, smoothly.
+    const clearance = camera.position.y + 1.19 - p.y;
+    if (clearance > 0 && flying) {
+      const d2 = (p.x - camera.position.x) ** 2 + (p.z - camera.position.z) ** 2;
+      p.y += clearance * (1 - smooth(d2, 2, 23)) * arch;
+    }
+    p.y += 0.045 * size - 0.042 * flying;
     const alpha = day * visibility(camera, birdFar, 0.78);
     if (!alpha) return;
     const atRest = 1 - flying;
     const wingTime = time * (6.3 + sin(seed) * 0.74) + seed;
     // Fast bursts at takeoff and on approach with a shallow glide in between.
-    const glide = smooth(u, 0.2, 0.39) * (1 - smooth(u, 0.6, 0.76));
-    const stroke = sin(wingTime * TAU) * (0.96 - 0.76 * glide) + 0.11;
+    const glide = smooth(-route.wait, 0.54, 1.24) * smooth(remaining, 0.72, 1.38);
+    const coast = crossing ? glide * smooth(cos(time * 3.6 + seed), -0.8, 0.4) : glide;
+    const stroke = sin(wingTime * TAU) * (0.96 - 0.76 * coast) + 0.11;
     const sitting = from.facing ?? leg.phase + 0.2 * sin(seed * 3.7);
     const peck =
       from.feeder && !reduced
@@ -178,16 +206,21 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
     const yaw = turn(sitting, bearing, smooth(-route.wait, -0.58, -0.03)) - side * cos(u * PI) * arch * 0.32;
     const pitch =
       atRest * (0.091 + 0.035 * sin(time * 2.91 + seed) - peck * 0.883) +
-      flying * (0.25 * cos(u * PI) + 0.36 * brake - 0.2 * launch + 0.08 * sin(wingTime * TAU));
+      flying *
+        ((crossing ? -0.16 : 0.25) * cos(u * PI) +
+          0.36 * brake -
+          (crossing ? 0.04 : 0.2) * launch +
+          0.08 * sin(wingTime * TAU));
     // At touchdown the next leg starts with a different heading. Settle
     // toward that perch's idle pose before folding the wings.
     const arrival =
       to.facing ??
       route.legs[(route.legs.indexOf(leg) + 1) % route.legs.length].phase + 0.2 * sin(seed * 3.7);
+    const face = turn(yaw, arrival, 1 - smooth(remaining, 0, 0.31));
     p.y -= 0.045 * size * (1 - cos(pitch)) * atRest;
-    p.x += 0.045 * size * sin(pitch) * sin(yaw) * atRest;
-    p.z += 0.045 * size * sin(pitch) * cos(yaw) * atRest;
-    pose.rotation.set(pitch, turn(yaw, arrival, smooth(u, 0.9, 1)), side * 0.29 * sin(u * TAU) * arch, 'YXZ');
+    p.x += 0.045 * size * sin(pitch) * sin(face) * atRest;
+    p.z += 0.045 * size * sin(pitch) * cos(face) * atRest;
+    pose.rotation.set(pitch, face, side * 0.29 * sin(u * TAU) * arch, 'YXZ');
     pose.scale.setScalar(size * 0.001);
     pose.updateMatrix();
     (near(p, camera, 7) ? batches : far)[kind].add(pose.matrix, flying, stroke, glance, alpha);
@@ -245,28 +278,38 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
       // continue to run, so a return visit never resets a feeding cycle.
       if (previous.distanceToSquared(camera.position) > 16) {
         previous.copy(camera.position);
-        localBirds = birds.filter((r) => r.legs.some((l) => near(l.from, camera, birdFar + 25)));
+        localBirds = birds.filter((r) =>
+          r.legs.some(
+            (l) =>
+              near(l.from, camera, birdFar + 25) ||
+              (l.crossing && near(l.crossing, camera, birdFar + (r.kind === 'kingfisher' ? 102 : 27))),
+          ),
+        );
         localInsects = routes.filter((r) => near(r.legs[0].from, camera, bugFar + 13));
-        localWorms = worms.filter((w) => near(w, camera, 18));
+        localWorms = worms.filter((w) => near(w, camera, glowFar + 8));
       }
       for (const batch of all) batch.mesh.count = 0;
       const day = 1 - smooth(dusk, 0.05, 0.65);
       if (day > 0) for (const bird of localBirds) song(bird, reduced ? 0 : time, camera, day, reduced);
       for (const route of localInsects) pollinate(route, time, camera, dusk, reduced);
       const glowStrength = smooth(dusk, 0.62, 1);
-      if (glowStrength > 0)
+      if (!reduced && glowStrength > 0)
         for (const w of localWorms) {
-          if (!near(w, camera, 13)) continue;
-          bloomPosition(w, time, p);
-          p.y += 0.003;
-          const visibilityAtNight = visibility(camera, 13, 0.36) * glowStrength;
-          if (!visibilityAtNight) continue;
-          pose.rotation.set(w.tilt, w.yaw, 0, 'YXZ');
-          pose.scale.setScalar(0.001);
-          pose.updateMatrix();
-          if (near(w, camera, 3.6)) batches.worm.add(pose.matrix, 0, 0, 0, visibilityAtNight);
-          target.set(0, 2, 11).applyMatrix4(pose.matrix);
-          glow.add(target, visibilityAtNight * (reduced ? 0.83 : 0.78 + 0.19 * sin(time * 1.13 + w.z)));
+          nightFlight(w, time, p);
+          const visible = visibility(camera, glowFar, 0.83) * glowStrength;
+          if (!visible) continue;
+          const power = flash(w, time);
+          if (near(p, camera, 3.6)) {
+            nightFlight(w, time + 0.04, target);
+            const yaw = heading(p, target);
+            const tilt = atan2(target.y - p.y, Math.hypot(target.x - p.x, target.z - p.z));
+            pose.rotation.set(tilt, yaw, 0, 'YXZ');
+            pose.scale.setScalar(0.001);
+            pose.updateMatrix();
+            batches.worm.add(pose.matrix, 0, 0.4 + 0.63 * sin(time * 74 + w.seed), power, visible);
+            p.set(0, 2, 11).applyMatrix4(pose.matrix);
+          }
+          if (power > 0) glow.add(p, visible * power);
         }
       glow.flush();
       for (const batch of all) batch.flush();

@@ -285,14 +285,24 @@ export function butterfly(tile, distant = false) {
 }
 
 export function glowWorm() {
-  const { oval, rod, finish } = sculpt();
+  const { oval, rod, patch, finish } = sculpt();
+  for (const side of sides) {
+    // Pair of fine wings on the same shoulder joint as the butterfly.
+    patch(7, 3, fore, (u, v) => {
+      const span = 15 * u;
+      const width = 3.75 * sin(PI * u) ** 0.61;
+      const p = [side * (2 + span), 1.6 + sin(PI * u), -6 + span * 0.62 + width * (2 * v - 1)];
+      return [p, 0xb9b394, 0.7 + 0.2 * v];
+    });
+    rod(body, [side, 1, -10], [side * 3.6, 3, -16], 0.32, 0.12, 0x524531);
+  }
   for (let i = 0; i < 11; i++) {
     const w = 2.7 + 0.94 * sin(i * 0.4);
     oval(
       i > 7 ? glow : body,
       [1.3 * sin(i * 0.5), 0.055 * (i - 6) ** 2, i * 2.47 - 12],
       [w, 1.85, 2],
-      i > 7 ? 0x8eca36 : 0x463327,
+      i > 7 ? 0x514a21 : 0x463327,
       8,
       4,
     );

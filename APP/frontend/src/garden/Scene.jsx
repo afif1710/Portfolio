@@ -51,12 +51,12 @@ function World({ game }) {
     const trees = createTrees(T, scene, layout, compact);
     woodedHills(scene, trees.grove, materials.maps.lawn, grounds.dusk);
     trees.shadeGround(grounds.field);
-    const flowers = createBotany(T, scene, layout, trees.colliders),
+    const structures = makeStructures(scene, materials);
+    const updateLights = linePaths(scene, structures, trees.colliders);
+    const flowers = createBotany(T, scene, layout, trees.colliders, structures.lanterns),
       craft = createCraft(T, scene, layout);
     flowers.shadeGround(grounds.field);
     const meadow = createMeadow(scene, grounds.field, compact);
-    const structures = makeStructures(scene, materials);
-    const updateLights = linePaths(scene, structures, trees.colliders);
     const pointer = new T.Vector2(),
       ray = new T.Raycaster();
     const screens = structures.displays.map((entry) => entry.screen);

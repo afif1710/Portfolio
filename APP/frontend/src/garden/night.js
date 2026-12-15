@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { layout } from './layout';
 import { bakeLamps, halos } from './lanterns';
 
 // Sample the garden's cloud panorama in the same orientation as the day sky.
@@ -62,64 +61,6 @@ function eveningSky(scene, dusk, moon) {
   sky.layers.enable(1);
   scene.add(sky);
   return sky;
-}
-
-// Small groups above the waterline and among the damp flower borders.
-// Their slow pulses are independent. There is no per-frame CPU simulation.
-function fireflies(scene, { clock, dusk }) {
-  const points = [];
-  const anchors = layout.shoreline
-    .filter((_, i) => i % 5 === 2)
-    .concat(layout.beds.filter((_, i) => i % 2 === 0 || i < 16));
-  anchors.forEach(({ x, z }, j) => {
-    for (let i = 0; i < 7; i++) {
-      const seed = j * 13 + i;
-      const px = x + Math.cos(seed * 2.73) * 3.4;
-      const pz = z + Math.sin(seed * 11.31) * 2.8;
-      // Keep the full drift radius clear of signs, reading areas and paths.
-      if (
-        layout.pathDistance(px, pz, true) < 0.83 ||
-        layout.stops.some((p) => (p.deskX - px) ** 2 + (p.deskZ - pz) ** 2 < 19)
-      )
-        continue;
-      points.push(px, Math.max(0, layout.height(px, pz)) + 1.32 + 0.59 * Math.sin(seed * 1.82), pz);
-    }
-  });
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
-  const swarm = new T.Points(
-    geometry,
-    new T.ShaderMaterial({
-      uniforms: { clock, dusk },
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      vertexShader: `
-      uniform float clock;
-      varying float light;
-      void main(){
-        float seed=dot(position,vec3(.71,.32,.54));
-        float t=clock*(.59+.11*sin(seed))+seed;
-        vec3 p=position+vec3(.75*sin(t),.21*sin(1.7*t+seed),.55*cos(t*.69));
-        vec4 v=modelViewMatrix*vec4(p,1.);
-        float distanceToEye=-v.z;
-        light=smoothstep(-.36,.94,sin(2.13*t+seed))*smoothstep(1.1,2.36,distanceToEye)*(1.-smoothstep(9.,23.,distanceToEye));
-        gl_Position=projectionMatrix*v;
-        gl_PointSize=light>.005 ? clamp(164./max(distanceToEye,1.),9.,32.) : 1.;
-      }`,
-      fragmentShader: `
-      varying float light;
-      uniform float dusk;
-      void main(){
-        float r=length(gl_PointCoord-.5);
-        float pulse=(.34*exp(-26.*r*r)+1.31*exp(-198.*r*r))*light;
-        gl_FragColor=vec4(.35,1.,.14,pulse*smoothstep(.76,1.,dusk));
-      }`,
-    }),
-  );
-  swarm.renderOrder = 4;
-  scene.add(swarm);
-  return swarm;
 }
 
 // Run after wind, leaf transmission and the sun shadow bake. Apply light
@@ -191,7 +132,6 @@ export function createEvening(scene, grounds, structures) {
   const { dusk, moon, lampMap } = grounds;
   lampMap.value = bakeLamps(structures.lanterns);
   const sky = eveningSky(scene, dusk, moon);
-  const swarm = fireflies(scene, grounds);
   const glow = halos(scene, structures.lanterns, dusk);
   const day = scene.fog.color.clone(),
     night = new T.Color(0x253d5c);
@@ -202,7 +142,7 @@ export function createEvening(scene, grounds, structures) {
   });
   receivers.forEach((m) => shadeMaterial(m, grounds));
   let phase = 0;
-  sky.visible = glow.visible = swarm.visible = false;
+  sky.visible = glow.visible = false;
   return {
     update(enabled, reduced, dt) {
       const target = enabled ? 1 : 0;
@@ -211,7 +151,6 @@ export function createEvening(scene, grounds, structures) {
       const t = phase * phase * (3 - 2 * phase);
       dusk.value = t;
       sky.visible = glow.visible = t > 0;
-      swarm.visible = t > 0.76 && !reduced;
       scene.fog.color.lerpColors(day, night, t);
       for (const { screen } of structures.displays) screen.material.color.setScalar(1 - 0.29 * t);
       grounds.refresh();

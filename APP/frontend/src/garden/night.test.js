@@ -79,11 +79,10 @@ test('a reversal continues at the current brightness and restores the original c
   lighting.dispose();
 });
 
-test('reduced motion changes the lighting in one frame and hides fireflies', () => {
+test('reduced motion changes the lighting in one frame', () => {
   const { scene, grounds, screen, lighting } = sample();
   lighting.update(true, true, 0.016);
   expect(grounds.dusk.value).toBe(1);
-  expect(scene.children.find((o) => o.isPoints).visible).toBe(false);
   expect(screen.material.color.r).toBeGreaterThan(0.6);
   lighting.update(false, true, 0.016);
   expect(grounds.dusk.value).toBe(0);

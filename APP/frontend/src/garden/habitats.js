@@ -26,15 +26,17 @@ export function bloomPosition(p, time, out) {
   );
 }
 
-function cycle(points, kind, random, bird) {
+function cycle(points, kind, random, bird, crossing) {
   let duration = 0;
   const legs = points.map((from, i) => {
     const to = points[(i + 1) % points.length];
-    const travel = distance(from, to) / (bird ? 4.4 + random() * 1.4 : 0.92 + random() * 0.63) + 0.45;
+    const length = crossing ? distance(from, crossing) + distance(crossing, to) : distance(from, to);
+    const speed = crossing ? 5.2 + 1.9 * random() : bird ? 4.4 + random() * 1.4 : 0.92 + random() * 0.63;
+    const travel = length / speed + 0.45;
     const rest = bird
       ? from.feeder || from.dock
-        ? 11 + random() * 3.6
-        : 3.1 + random() * 5.3
+        ? 7 + random() * 3.6
+        : 1.55 + random() * 3.15
       : 1.45 + random() * 3.85;
     const departure = duration + rest;
     duration = departure + travel;
@@ -42,6 +44,7 @@ function cycle(points, kind, random, bird) {
       from,
       to,
       departure,
+      crossing,
       travel,
       rest,
       end: duration,
@@ -114,6 +117,72 @@ export function birdRoutes(branches, month, feeders = []) {
       z = p.z + sin(p.yaw) * 5;
     add({ x: x + 0.216 * cos(p.yaw), y: height(x, z) + 1.048, z: z + 0.216 * sin(p.yaw) }, visitors[i % 3]);
   }
+  // Pair real branches on opposite sides of a clearing. A low point over
+  // the open path brings flights into view below the crown of the trees.
+  function cross(x, z, water = false, entrance = false) {
+    const radius = water ? 92 : 23;
+    const candidates = [];
+    for (const p of available) {
+      const dx = p.x - x,
+        dz = p.z - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < 22 || d2 > radius * radius) continue;
+      if (!open(p, { x, z })) continue;
+      const d = Math.sqrt(d2);
+      candidates.push({ p, d, dx: dx / d, dz: dz / d });
+    }
+    candidates.sort((a, b) => a.d - b.d);
+    for (const a of candidates) {
+      const b = candidates.find((c) => a.dx * c.dx + a.dz * c.dz < -0.42 && c.d < a.d * 2.2);
+      if (!b) continue;
+      const y = water ? 1.16 + random() * 1.35 : height(x, z) + 2.54 + random() * 0.97;
+      const kind = water
+        ? 'kingfisher'
+        : random() < 0.35
+          ? seasonal[month]
+          : visitors[Math.floor(random() * 3)];
+      const route = cycle([a.p, b.p], kind, random, true, { x, y, z });
+      // Let the first flight cross the entrance before the visitor sets off.
+      if (entrance) route.offset = route.legs[0].departure + route.legs[0].travel * 0.23;
+      routes.push(route);
+      available.delete(a.p);
+      available.delete(b.p);
+      return;
+    }
+  }
+  // Start with the entrance, junctions and landings, then the longer walks.
+  cross(0, 120.7, false, true);
+  cross(0, 111);
+  for (const dock of docks) {
+    cross(dock.shoreX * 0.83, dock.shoreZ * 0.83, true);
+  }
+  const paths = [...layout.paths].sort((a, b) => a.line.length - b.line.length);
+  for (const { line, type } of paths) {
+    const spacing = type === 'brick' || line.length === 2 ? 7.8 : 16;
+    let next = 0.48 * spacing;
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1],
+        b = line[i],
+        length = distance(a, b);
+      for (; next < length; next += spacing * (0.78 + random() * 0.45)) {
+        const x = a.x + ((b.x - a.x) * next) / length,
+          z = a.z + ((b.z - a.z) * next) / length;
+        if (Math.abs(x) < 5 && Math.abs(z - 116) < 3) continue;
+        cross(x, z);
+      }
+      next -= length;
+    }
+  }
+  for (let i = 0; i < layout.shoreline.length; i += 9) {
+    const { x, z } = layout.shoreline[i];
+    cross(x * 0.81, z * 0.81, true);
+  }
+  // Long flights from bank to bank also cross the open rowing channels.
+  for (let i = 0; i < layout.shoreline.length; i += 12) {
+    const { x, z } = layout.shoreline[i];
+    const t = 0.17 + random() * 0.41;
+    cross(x * t, z * t, true);
+  }
   const clusters = new Set();
   for (const branch of available) {
     const key = Math.floor((branch.x + 9) / 19) * 100 + Math.floor(branch.z / 19);
@@ -124,8 +193,26 @@ export function birdRoutes(branches, month, feeders = []) {
   return routes;
 }
 
+// The flash clock is independent of the flight so a returning insect
+// won't light up in exactly the same place. Leave a fully dark interval.
+export function flash(worm, time) {
+  const wave = cos(TAU * (time / worm.period + worm.phase));
+  const u = Math.min(1, Math.max(0, (wave + 0.24) / 1.1));
+  return u * u * (3 - 2 * u);
+}
+
+export function nightFlight(worm, time, out) {
+  const { x, y, z, dx, dz, speed, seed } = worm;
+  const t = time * speed + seed;
+  const along = cos(t + 0.29 * sin(1.7 * t));
+  const across = 0.44 * sin(t) + 0.26 * sin(2.38 * t + seed);
+  const rise = 0.34 * sin(t * 1.94 + seed) + 0.13 * sin(4.37 * t) + 0.06 * cos(t * 6.1);
+  return out.set(x + dx * along - dz * across, y + rise, z + dz * along + dx * across);
+}
+
 export function flowerRoutes(heads) {
-  const random = randomSequence(29178);
+  const random = randomSequence(29178),
+    night = randomSequence(43071);
   const groups = new Map(),
     routes = [],
     worms = [];
@@ -138,18 +225,39 @@ export function flowerRoutes(heads) {
     // Prefer tall exposed flower heads over stems buried in the border.
     patch.sort((a, b) => b.y - a.y);
     const first = patch[Math.floor(random() * Math.ceil(patch.length * 0.48))];
-    const leafy = patch.find((p) => p.leaf && !p.water);
-    if (leafy && random() < 0.83) {
-      const { stem, leaf } = leafy;
-      worms.push({
-        stem,
-        height: leaf.y,
-        x: stem.x + leaf.x * stem.cos + leaf.z * stem.sin,
-        y: stem.y + leaf.y * stem.sy,
-        z: stem.z - leaf.x * stem.sin + leaf.z * stem.cos,
-        yaw: Math.atan2(stem.sin, stem.cos) - leaf.angle - Math.PI / 2,
-        tilt: leaf.tilt,
-      });
+    // Follow the flower borders and lily rafts at the shallow margins.
+    const start = patch.find((p) => {
+      if (!p.water) return true;
+      const depth = layout.shoreDistance(p.x, p.z);
+      return depth < 0 && depth > -15;
+    });
+    if (start) {
+      const count = patch.length > 9 ? 3 : patch.length > 4 ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const a = patch[i]?.water === start.water ? patch[i] : start;
+        const b = patch.find(
+          (p) =>
+            p.water === a.water &&
+            distance(a, p) > 2.35 &&
+            layout.pathDistance((p.x + a.x) * 0.5, (p.z + a.z) * 0.5, true) > 0.7,
+        );
+        if (!b) continue;
+        const x = (a.x + b.x) * 0.5,
+          z = (a.z + b.z) * 0.5;
+        if (stops.some((p) => (p.deskX - x) ** 2 + (p.deskZ - z) ** 2 < 22)) continue;
+        const radius = 0.5 * distance(a, b);
+        worms.push({
+          x,
+          y: Math.max(a.y, b.y, 0.4) + 0.32 + 0.61 * night(),
+          z,
+          dx: (b.x - a.x) * 0.5,
+          dz: (b.z - a.z) * 0.5,
+          speed: ((night() < 0.5 ? 1 : -1) * (0.97 + night() * 0.66)) / radius,
+          seed: TAU * night(),
+          phase: night(),
+          period: 2.04 + 0.92 * night(),
+        });
+      }
     }
     if (patch.length < 3) continue;
     const choose = () => patch[Math.floor(random() * patch.length)];
