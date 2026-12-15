@@ -53,7 +53,8 @@ function buildTree(T, kind, detail) {
   const output = () => ({ positions: [], normals: [], uvs: [], colors: [], index: [] });
   const bark = output(),
     leaves = output(),
-    fruit = [];
+    fruit = [],
+    forks = [];
   const height = spec.height,
     radius = height * spec.trunk;
   const middle = kind === 'birch' || kind === 'alder';
@@ -201,6 +202,12 @@ function buildTree(T, kind, detail) {
         .lerp(tip, 0.6)
         .add(radial(azimuth + 1.3, radius * 0.55, 0.1));
       const thickness = radius * (0.394 - 0.27 * fraction);
+      // Seat small birds on the exposed portion of the lowest boughs.
+      if (detail && i < 5) {
+        const perch = knee.clone().lerp(fork, 0.82);
+        perch.y += thickness * 0.5;
+        forks.push(perch);
+      }
       limb([base, knee, fork, tip], [thickness, thickness * 0.76, thickness * 0.45, 0.016], detail ? 7 : 4);
       for (let j = 0; j < twigCount; j++) {
         const along = (j + 0.43) / twigCount;
@@ -323,7 +330,7 @@ function buildTree(T, kind, detail) {
   else if (kind === 'palm') palm();
   else if (kind === 'pine' || kind === 'fir') evergreen();
   else broadleaf();
-  return { wood: mesh(bark), foliage: mesh(leaves), fruit };
+  return { wood: mesh(bark), foliage: mesh(leaves), fruit, forks };
 }
 
 function treeMaterials(T, clock, loader = new T.TextureLoader()) {
@@ -618,6 +625,7 @@ export function createTrees(T, scene, layout, compact = false) {
   const distant = blendLevels(backdrop);
   const { placements, colliders, labels } = plantGarden(T, layout);
   const layers = new Map();
+  const branches = new Map();
   const fruitSurface = new T.MeshStandardMaterial({ roughness: 0.58 });
   const fruitPose = new T.Object3D(),
     fruitColor = new T.Color();
@@ -641,7 +649,8 @@ export function createTrees(T, scene, layout, compact = false) {
     const count = placements.filter((p) => p.kind === kind).length;
     if (!count) continue;
     const variants = [true, false].map((detail) => {
-      const { wood, foliage, fruit } = buildTree(T, kind, detail);
+      const { wood, foliage, fruit, forks } = buildTree(T, kind, detail);
+      if (forks.length) branches.set(kind, forks);
       if (fruit.length) {
         fruitPoints = fruit;
         harvest = batch(new T.SphereGeometry(1, 7, 5), fruitSurface, count * fruit.length, false);
@@ -745,6 +754,18 @@ export function createTrees(T, scene, layout, compact = false) {
     update,
     labels,
     grove: texture,
+    perches() {
+      const perches = [];
+      for (const p of placements) {
+        const forks = branches.get(p.kind);
+        if (!forks || Math.hypot(p.x / 360, p.z / 265) > 1.01) continue;
+        // Use the same scale, lean and azimuth as the tree instance.
+        const best = forks[Math.abs(Math.floor(p.x * 73 + p.z * 11)) % forks.length];
+        const seat = best.clone().applyMatrix4(p.transform);
+        if (seat.y - layout.height(seat.x, seat.z) > 1.4) perches.push(seat);
+      }
+      return perches;
+    },
     colliders,
     dispose,
     bakeShade(gl) {

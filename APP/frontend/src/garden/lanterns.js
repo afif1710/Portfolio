@@ -10,6 +10,7 @@ export function linePaths(scene, structures, trunks) {
   function place(x, z) {
     if (
       !layout.isClear(x, z, 0.14) ||
+      structures.feeders?.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 2.2 ** 2) ||
       trunks.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + 0.42) ** 2)
     )
       return false;

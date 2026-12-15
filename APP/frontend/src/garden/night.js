@@ -70,13 +70,19 @@ function fireflies(scene, { clock, dusk }) {
   const points = [];
   const anchors = layout.shoreline
     .filter((_, i) => i % 5 === 2)
-    .concat(layout.beds.filter((_, i) => i % 3 === 0));
+    .concat(layout.beds.filter((_, i) => i % 2 === 0 || i < 16));
   anchors.forEach(({ x, z }, j) => {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       const seed = j * 13 + i;
       const px = x + Math.cos(seed * 2.73) * 3.4;
       const pz = z + Math.sin(seed * 11.31) * 2.8;
-      points.push(px, Math.max(0, layout.height(px, pz)) + 0.96 + 0.47 * Math.sin(seed * 1.82), pz);
+      // Keep the full drift radius clear of signs, reading areas and paths.
+      if (
+        layout.pathDistance(px, pz, true) < 0.83 ||
+        layout.stops.some((p) => (p.deskX - px) ** 2 + (p.deskZ - pz) ** 2 < 19)
+      )
+        continue;
+      points.push(px, Math.max(0, layout.height(px, pz)) + 1.32 + 0.59 * Math.sin(seed * 1.82), pz);
     }
   });
   const geometry = new T.BufferGeometry();
@@ -97,17 +103,17 @@ function fireflies(scene, { clock, dusk }) {
         vec3 p=position+vec3(.75*sin(t),.21*sin(1.7*t+seed),.55*cos(t*.69));
         vec4 v=modelViewMatrix*vec4(p,1.);
         float distanceToEye=-v.z;
-        light=smoothstep(.22,1.,sin(2.13*t+seed))*smoothstep(.5,2.,distanceToEye)*(1.-smoothstep(9.,23.,distanceToEye));
+        light=smoothstep(-.36,.94,sin(2.13*t+seed))*smoothstep(1.1,2.36,distanceToEye)*(1.-smoothstep(9.,23.,distanceToEye));
         gl_Position=projectionMatrix*v;
-        gl_PointSize=light>.005 ? clamp(88./max(distanceToEye,1.),5.,19.) : 1.;
+        gl_PointSize=light>.005 ? clamp(164./max(distanceToEye,1.),9.,32.) : 1.;
       }`,
       fragmentShader: `
       varying float light;
       uniform float dusk;
       void main(){
         float r=length(gl_PointCoord-.5);
-        float pulse=(.28*exp(-22.*r*r)+exp(-235.*r*r))*light;
-        gl_FragColor=vec4(1.,.88,.32,pulse*smoothstep(.76,1.,dusk));
+        float pulse=(.34*exp(-26.*r*r)+1.31*exp(-198.*r*r))*light;
+        gl_FragColor=vec4(.35,1.,.14,pulse*smoothstep(.76,1.,dusk));
       }`,
     }),
   );

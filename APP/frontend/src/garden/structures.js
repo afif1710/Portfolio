@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { docks, height, sights, stops } from './layout';
+import { docks, height, layout, sights, stops } from './layout';
 import { captions, exhibits, portrait, skills } from './collection';
 import profile from '../data/profile.json';
 import experience from '../data/experiences.json';
@@ -407,8 +407,54 @@ export function makeStructures(scene, mat) {
     }
     finish();
   }
+  // Low seed trays at the verge bring a few birds within viewing
+  // distance. The rim is also the physical perch used by their routes.
+  const feeders = [];
+  function seedTray(x, z, angle) {
+    if (!layout.isClear(x, z, 0.24)) return;
+    const y = height(x, z);
+    const { shape, solid, finish } = building(x, y, z, angle, 45);
+    solid(0, 0, 0.095);
+    shape(post, wood, 0, 0.73, 0, 0.039, 1.56, 0.039);
+    shape(post, iron, 0, 0.095, 0, 0.064, 0.23, 0.064);
+    shape(post, iron, 0, 1.476, 0, 0.067, 0.107, 0.067);
+    shape(post, wood, 0, 1.546, 0, 0.172, 0.047, 0.172);
+    shape(ring, brass, 0, 1.572, 0, 0.165, 0.165, 0.165, 0, Math.PI / 2);
+    shape(post, sand, 0, 1.572, 0, 0.152, 0.008, 0.152);
+    for (let i = 0; i < 56; i++) {
+      const a = i * 2.39996,
+        r = 0.142 * Math.sqrt(i / 56);
+      shape(
+        round,
+        i % 3 === 0 ? wood : sand,
+        r * Math.cos(a),
+        1.576,
+        r * Math.sin(a),
+        0.004,
+        0.003,
+        0.007,
+        0,
+        0,
+        a,
+      );
+    }
+    finish();
+    feeders.push({
+      x: x - 0.165 * Math.cos(angle),
+      y: y + 1.584,
+      z: z - 0.165 * Math.sin(angle),
+      feeder: true,
+      facing: -Math.PI / 2 - angle,
+    });
+  }
+  seedTray(-2.83, 120.55, 0);
+  seedTray(2.9, 99.5, Math.PI);
+  for (const site of sights.filter((_, i) => i % 2 === 0)) {
+    seedTray(site.x - Math.cos(site.yaw) * 2.42, site.z - Math.sin(site.yaw) * 2.42, site.yaw);
+  }
   return {
     colliders,
+    feeders,
     lanterns,
     displays,
     prepareSigns(gl) {

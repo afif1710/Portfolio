@@ -5,6 +5,7 @@ import { useTexture } from '@react-three/drei/core/Texture';
 import { createEvening } from './night';
 import { linePaths } from './lanterns';
 import { woodedHills } from './hills';
+import { createWildlife } from './wildlife';
 import { createTrees } from './trees';
 import { createBotany } from './botany';
 import { createMeadow } from './meadow';
@@ -72,6 +73,7 @@ function World({ game }) {
     };
     let gone = false,
       lighting,
+      wildlife,
       collision;
     const physics = createCollision([...trees.colliders, ...structures.colliders]).then((engine) => {
       if (gone) engine.dispose();
@@ -83,6 +85,7 @@ function World({ game }) {
     Promise.all([trees.ready, flowers.ready, physics])
       .then(() => {
         if (gone) return;
+        wildlife = createWildlife(scene, trees, flowers, compact, structures.feeders);
         trees.bakeShade(gl);
         lighting = createEvening(scene, grounds, structures);
         lighting.update(game.night, game.reduced, 1.2);
@@ -97,6 +100,7 @@ function World({ game }) {
           flowers,
           meadow,
           lighting,
+          wildlife,
           updateLights,
           craft,
           structures,
@@ -125,6 +129,7 @@ function World({ game }) {
       game.pick = null;
       collision?.dispose();
       lighting?.dispose();
+      wildlife?.dispose();
       for (const item of [grounds, flowers, meadow, trees, craft, structures]) item.dispose();
       scene.traverse((o) => {
         if (o.isInstancedMesh) o.dispose();
@@ -215,6 +220,7 @@ function World({ game }) {
     w.updateLights(s);
     w.lighting.update(game.night, game.reduced, Math.min(delta, 0.1));
     w.grounds.update(s.time, s, w.dim, camera);
+    w.wildlife.update(s.time, camera, w.grounds.dusk.value, game.reduced);
     // Take ownership of the frame so the GPU never renders incomplete geometry.
     gl.render(scene, camera);
     if (++w.framesTotal === 2) game.ready();

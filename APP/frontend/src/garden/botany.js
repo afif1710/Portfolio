@@ -83,6 +83,7 @@ function specimen(T, plant, random) {
   const vertex = new T.Vector3();
   const tone = new T.Color();
   const axis = new T.Vector3();
+  let leafSeat, nectar;
 
   function surface(across, length, tile, point) {
     const offset = positions.length / 3;
@@ -137,6 +138,9 @@ function specimen(T, plant, random) {
           distance * sin(a) + edge * cos(a),
         )
         .add(base);
+      if (u === 0.5 && t === 0.5 && width > 0.021 && (!leafSeat || vertex.y > leafSeat.y)) {
+        leafSeat = { x: vertex.x, y: vertex.y, z: vertex.z, angle: a, tilt: Math.atan2(rise, reach) };
+      }
       tone.copy(pigment).multiplyScalar(0.52 + t * 0.54 + u * 0.14 + 0.09 * sin(t * 3.4 + angle * 6));
     });
   }
@@ -229,6 +233,14 @@ function specimen(T, plant, random) {
     const coreLift = form === 'cone' ? core * 0.83 : core * 0.39;
     const top = center.clone().add(new T.Vector3(0, coreLift, 0).applyQuaternion(rotation));
     bead(top, core, coreLift * 1.08, heart, 9);
+    if (!nectar) {
+      const lift =
+        radius *
+        ({ rose: 0.58, double: 0.38, tulip: 0.85, iris: 0.51, hibiscus: 0.46, star: 0.37 }[form] || 0);
+      nectar = center
+        .clone()
+        .add(new T.Vector3(0, Math.max(coreLift * 2.06, lift), 0).applyQuaternion(rotation));
+    }
     if (form === 'hibiscus' || form === 'star') {
       const pistil = form === 'hibiscus';
       for (let i = 0; i < (pistil ? 1 : 6); i++) {
@@ -460,6 +472,8 @@ function specimen(T, plant, random) {
   mesh.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   mesh.setIndex(indices);
   mesh.computeVertexNormals();
+  mesh.userData.leafSeat = leafSeat;
+  mesh.userData.nectar = nectar;
   return mesh;
 }
 
@@ -1063,7 +1077,8 @@ export function createBotany(THREE, scene, layout, trunks = []) {
     typeof matchMedia !== 'undefined' && matchMedia('(max-width: 780px), (pointer: coarse)').matches;
   const loader = new THREE.TextureLoader();
   const maps = [];
-  let batches,
+  let landingSites,
+    batches,
     disposed = false,
     x = 0,
     z = 125,
@@ -1094,6 +1109,7 @@ export function createBotany(THREE, scene, layout, trunks = []) {
       source[51 + i] = g;
     });
     const shapes = plants.map((plant, i) => source[i] || specimen(THREE, plant, generator(5271 + i)));
+    landingSites = shapes.map((g) => g.userData);
     batches = makeBatches(THREE, group, shapes, detail, distance, shrub, clock, compact);
     batches.paint(bins, x, z, yaw);
   });
@@ -1117,6 +1133,33 @@ export function createBotany(THREE, scene, layout, trunks = []) {
     yaw = angle;
     lastSlope = slope;
     batches?.paint(bins, x, z, yaw, slope);
+  }
+  // Keep the real stem and cultivar for pollinators. Only take the tallest
+  // bloom in each small patch so insects can land clear of neighbouring petals.
+  function flowerHeads() {
+    const heads = new Map();
+    for (const cell of bins.values())
+      for (const stem of cell) {
+        const plant = plants[stem.id];
+        if (!stem.label || !plant.radius || plant.form === 'bell') continue;
+        const key = Math.floor(stem.x * 0.84) * 1000 + Math.floor(stem.z * 0.84);
+        const prior = heads.get(key);
+        if (!prior || prior.label.y < stem.label.y) heads.set(key, stem);
+      }
+    return Array.from(heads.values(), (stem) => {
+      const { height, form, radius } = plants[stem.id];
+      const { leafSeat, nectar } = landingSites[stem.id];
+      const lift = form === 'panicle' ? 0.95 : 0.28;
+      return {
+        stem,
+        height: nectar?.y ?? height,
+        leaf: leafSeat,
+        water: floating(stem.id),
+        x: nectar ? stem.x + nectar.x * stem.cos + nectar.z * stem.sin : stem.label.x,
+        y: nectar ? stem.y + nectar.y * stem.sy : stem.label.y + lift * radius * stem.sy,
+        z: nectar ? stem.z - nectar.x * stem.sin + nectar.z * stem.cos : stem.label.z,
+      };
+    });
   }
   function nearbyLabels(x, z) {
     const result = [];
@@ -1171,5 +1214,5 @@ export function createBotany(THREE, scene, layout, trunks = []) {
     group.clear();
     bins.clear();
   }
-  return { labels, nearbyLabels, ready, update, shadeGround, dispose };
+  return { labels, nearbyLabels, flowerHeads, ready, update, shadeGround, dispose };
 }
