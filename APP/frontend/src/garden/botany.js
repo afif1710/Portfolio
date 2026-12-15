@@ -57,6 +57,10 @@ const plants = [
   ['Yellow flag iris', 'iris', 0.94, 0.068, '#f5cf35', 6],
   ['Marsh marigold', 'poppy', 0.36, 0.04, '#ffcc33', 6],
   ['Flowering rush', 'panicle', 0.98, 0.062, '#f1b9d0', 5],
+  ['Wild shrub', 'scan', 1.31],
+  ['Wild shrub', 'scan', 1.12],
+  ['Meadow shrub', 'scan', 0.5],
+  ['Ground cover', 'scan', 0.27],
 ].map(([name, form, height, radius, tint, count]) => ({ name, form, height, radius, tint, count }));
 
 // All surfaces share a texture atlas. Each blade has a crease, a slight twist
@@ -70,7 +74,7 @@ function specimen(T, plant, random) {
     indices = [];
   const white = new T.Color('#fffbf2');
   const pollen = new T.Color('#ffc13c');
-  const leaf = new T.Color(['rose', 'hibiscus', 'panicle'].includes(form) ? '#648742' : '#789850');
+  const leaf = new T.Color(['rose', 'hibiscus', 'panicle'].includes(form) ? '#527438' : '#709447');
   const shadow = new T.Color('#233e1c'),
     throat = new T.Color('#62192c');
   const bloom = new T.Color(tint || '#ffffff');
@@ -141,14 +145,14 @@ function specimen(T, plant, random) {
     if (lift > 0.08) rod(base, end, 0.005, 0.0035, leaf);
     surface(19, 3, 7, (u, t) => {
       const a = angle + 0.15 + u * (TAU - 0.3);
-      const edge = r * t * (1 + 0.045 * cos(6 * a));
+      const edge = r * t * (1 + 0.049 * cos(6 * a) + 0.019 * sin(a * 13));
       vertex
         .set(edge * cos(a), r * t * t * (0.065 + 0.047 * sin(5 * a)) + 0.009 * t * cos(a), edge * sin(a))
         .add(end);
       tone
         .copy(leaf)
         .lerp(shadow, 0.18 + 0.34 * t)
-        .multiplyScalar(1 + 0.12 * cos(a * 18));
+        .multiplyScalar(1 + 0.13 * cos(a * 18) + 0.085 * sin(a * 7.1));
     });
   }
   function head(center, rotation) {
@@ -164,7 +168,7 @@ function specimen(T, plant, random) {
       const phase = layer * GOLDEN_ANGLE + random() * 0.35;
       for (let p = 0; p < ring; p++) {
         const a = phase + ((p + random() * 0.16) * TAU) / ring;
-        const opening = (random() - 0.5) * 0.32;
+        const opening = (random() - 0.5) * (form === 'lily' ? 0.21 : 0.45);
         const length = radius * (0.92 + random() * 0.16) * (1 - layer * 0.155);
         const width = length * (soft ? 1.48 : 1.1) * sin(PI / ring);
         const hue = bloom.clone().lerp(white, random() * 0.047);
@@ -173,9 +177,10 @@ function specimen(T, plant, random) {
         const cup = form === 'tulip' ? 1.08 : form === 'rose' ? 0.53 + layer * 0.29 : layer * 0.24;
         const fall = ['cone', 'star', 'sunflower', 'hibiscus'].includes(form) ? 0.56 : 0.18;
         const openingHeight = opening + cup + (uprightPetal ? 0.89 : 0);
-        const edgeCurl = form === 'rose' ? -0.25 : 0.19;
+        const edgeCurl = form === 'rose' ? -0.185 : iris ? 0.32 : 0.19;
         const wide = soft || iris || form === 'star';
-        surface(wide ? 4 : 2, wide ? 4 : 3, 5, (u, t) => {
+        // Outer petals define the silhouette. Spend fewer triangles on the tight centre.
+        surface(soft && !layer ? 7 : wide ? 5 : 3, wide && layer < 2 ? 5 : 3, 5, (u, t) => {
           const side = u * 2 - 1;
           const sweep = a + (layerCount > 1 ? 0.25 : 0.075) * t;
           const shape = soft ? 0.09 + 0.91 * sin(t * 2.48) ** 0.84 : 0.095 + 0.91 * sin(t * PI) ** 0.72;
@@ -191,7 +196,7 @@ function specimen(T, plant, random) {
             lift += 0.16 * sin(t * PI) - 0.18 * t ** 4 + 0.086 * sin(a * 2 + u * 7.5) * t ** 3;
           if (form === 'tulip') lift += 0.19 * t;
           lift += side * side * shape * edgeCurl + 0.08 * side * t + 0.043 * t * sin(u * 10 + a);
-          lift += (soft ? 0.071 : 0.029) * fold * t * t + 0.044 * side * side * sin(a + 3 * t);
+          lift += (soft ? 0.034 : 0.029) * fold * t * t + 0.044 * side * side * sin(a + 3 * t);
           vertex.set(
             extent * cos(sweep) - offset * sin(sweep),
             lift * length,
@@ -206,7 +211,18 @@ function specimen(T, plant, random) {
             tone.lerp(throat, 0.86 * (1 - t) ** 4);
             tone.lerp(white, 0.117 * (u - 0.47) ** 2 * t);
           }
-          if (iris && u === 0.5 && !uprightPetal && t < 0.73) tone.copy(pollen);
+          if (iris) {
+            tone.lerp(throat, 0.36 * (1 - t));
+            if (!uprightPetal) {
+              const flame = Math.max(0, 1 - Math.abs(side) * 2.15);
+              tone.lerp(white, flame * (1 - t * t));
+              tone.lerp(pollen, flame ** 2 * Math.max(0, 1.3 - t * 1.5));
+            }
+          }
+          if (form === 'rose' || form === 'lotus' || form === 'lily') {
+            tone.lerp(throat, 0.22 * (1 - t) ** 2);
+            tone.lerp(white, (0.17 + 0.08 * fold) * t ** 4);
+          }
         });
       }
     }
@@ -550,7 +566,7 @@ const BIN = 10;
 const binKey = (x, z) => x * 1024 + z;
 const floating = (id) => id >= 42 && id <= 45;
 
-function plantGarden(layout) {
+function plantGarden(layout, trunks) {
   const rand = generator(69331);
   const choose = (a) => a[Math.floor(rand() * a.length)];
   const occupied = new Set(),
@@ -643,9 +659,9 @@ function plantGarden(layout) {
         // in height across a drift as well as between individual stems.
         const scale =
           (entry ? 1.09 : 1) *
-          (0.8 + rand() * 0.35) *
+          (0.72 + rand() * 0.49) *
           (low ? 0.91 : 1) *
-          (0.99 + 0.079 * Math.sin(px * 0.72 + pz) * Math.cos(pz * 0.41));
+          (0.99 + 0.151 * Math.sin(px * 0.72 + pz) * Math.cos(pz * 0.41));
         const py = layout.height(px, pz) - 0.027;
         add(id, px, py, pz, scale);
         // Ferns and grass fill the gaps underneath taller stems.
@@ -757,6 +773,45 @@ function plantGarden(layout) {
     drift(x, z, angle, choose([42, 43, 44, 45, 45]), 12 + Math.floor(rand() * 24), 1.48);
     if (i % 2) drift(x + 2.2, z + 2.1, angle, 42, 9, 1);
   }
+  // A broken understorey, thickest just inside the groves. Repeat small
+  // communities rather than spacing single shrubs evenly across the lawn.
+  for (const tree of trunks) {
+    if (rand() > 0.49) continue;
+    const start = TAU * rand(),
+      span = 2 + 4 * rand();
+    const woody = choose([51, 52]),
+      ground = choose([0, 0, 3, 38, 53, 54]);
+    const count = 5 + Math.floor(rand() * 10);
+    for (let i = 0; i < count; i++) {
+      const a = start + (span * i) / count + rand() * 0.23;
+      const radius = tree.r + 0.45 + rand() * 1.85;
+      const x = tree.x + radius * Math.cos(a),
+        z = tree.z + radius * Math.sin(a);
+      const tall = i % 3 === 0;
+      if (!layout.isClear(x, z, tall ? 0.85 : 0.33) || (Math.abs(x) < 5 && z > 93 && z < 131)) continue;
+      add(
+        tall ? woody : ground,
+        x,
+        layout.height(x, z) - 0.045,
+        z,
+        (tall ? 0.91 : 1.19) * (0.67 + rand() * 0.78),
+        false,
+      );
+    }
+  }
+  // The bank has its own succession from wet rushes to broad leaf thickets.
+  for (let i = 0; i < shore.length; i++) {
+    if (i % 40 < 3 || i % 40 > 37 || rand() < 0.32) continue;
+    const p = shore[i];
+    for (let j = 0; j < 14; j++) {
+      const r = 1.017 + rand() * 0.052;
+      const x = p.x * r + rand() * 4 - 2,
+        z = p.z * r + rand() * 4 - 2;
+      if (!layout.isClear(x, z, 0.51)) continue;
+      const id = choose([51, 52, 0, 38, 39, 48, 53, 50]);
+      add(id, x, layout.height(x, z) - 0.035, z, 0.83 + rand() * 0.84, id < 51);
+    }
+  }
   return { bins, labels };
 }
 
@@ -802,7 +857,7 @@ function swaying(material, clock, mode, hull) {
         '#include <opaque_fragment>',
         `
         vec2 tile=vMapUv*3.;
-        float petal=step(2.,tile.x)*step(1.,tile.y)*step(tile.y,2.);
+        float petal=${mode === 'shrub' ? '0.' : 'step(2.,tile.x)*step(1.,tile.y)*step(tile.y,2.)'};
         vec2 q=fract(tile);
         float ribs=sin(74.*q.x+3.*sin(7.*q.y+q.x*8.));
         float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
@@ -810,7 +865,10 @@ function swaying(material, clock, mode, hull) {
         float through=max(0.,-sunFacing);
         vec3 transmitted=diffuseColor.rgb*(.1+.34*through+.12*rim);
         outgoingLight+=transmitted*mix(vec3(.38,.53,.25),vec3(1.,.86,.79),petal);
-        outgoingLight*=1.+petal*(.044*ribs+.09*smoothstep(.68,1.,q.y));
+        outgoingLight*=1.+petal*(.068*ribs+.19*smoothstep(.68,1.,q.y));
+        outgoingLight*=mix(vec3(.97,1.01,1.),vec3(1.12,1.1,1.01),petal);
+        outgoingLight+=diffuseColor.rgb*(.18+.28*through)*rim;
+        outgoingLight+=diffuseColor.rgb*(.12+.21*petal);
         #include <opaque_fragment>`,
       );
     }
@@ -835,10 +893,15 @@ function swaying(material, clock, mode, hull) {
       float phase=dot(root,vec2(.48,.27));
       float breeze=sin(phase-1.28*plantTime)+.28*sin(phase*3.7-3.45*plantTime);
       float habit=sin(root.x*4.1-root.y*8.3);
+      float exposure=smoothstep(-.15,.75,position.y${far ? '+.43' : ''});
+      vColor.rgb*=mix(vec3(.53,.59,.59),vec3(1.24,1.15,1.05),exposure);
+      vColor.rgb*=1.+.12*habit+.09*sin(root.x*1.17+root.y*1.3);
+      ${far ? 'vColor.rgb*=vec3(1.26,1.19,1.17);' : ''}
       float stem=max(0.,position.y${far ? '+ .41' : ''});
       vec2 axis=normalize(instanceMatrix[0].xz);
       transformed.xz += vec2(axis.x-.54*axis.y,.54*axis.x+axis.y)*(.042*breeze*stem*stem);
-      transformed.x+=.065*habit*stem*stem;
+      transformed.x+=.101*habit*stem*stem;
+      transformed.z+=.096*cos(phase*13.7)*stem*stem;
       ${
         mode === 'water'
           ? `
@@ -860,7 +923,7 @@ function swaying(material, clock, mode, hull) {
   return blendLevels(material);
 }
 
-function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
+function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, compact) {
   const leafOptions = {
     side: T.DoubleSide,
     map: detailMap,
@@ -868,6 +931,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
     alphaTest: 0.32,
     emissive: 0x090906,
   };
+  const shrub = swaying(new T.MeshLambertMaterial({ ...leafOptions, map: shrubMap }), clock, 'shrub');
   const detail = swaying(new T.MeshLambertMaterial(leafOptions), clock, 'land');
   const hull = { value: new T.Vector4() };
   const pond = swaying(new T.MeshLambertMaterial(leafOptions), clock, 'water', hull);
@@ -876,6 +940,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
     clock,
     'distant',
   );
+  distant.userData.shadeBeds = true;
   const batches = [];
   const tint = new T.Color(),
     matrix = new T.Matrix4();
@@ -886,7 +951,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
     m.instanceMatrix.setUsage(T.DynamicDrawUsage);
     m.setColorAt(0, tint);
     m.instanceColor.setUsage(T.DynamicDrawUsage);
-    m.receiveShadow = material !== distant;
+    m.receiveShadow = true;
     m.ranges = makeRanges(T, m, capacity);
     // Contact shade is baked into the bed once. Full petal geometry isn't
     // needed in the shadow pass, especially in tightly planted borders.
@@ -906,8 +971,10 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
     const center = (max.y + Math.min(0, min.y)) * 0.5;
     const water = floating(id),
       cost = g.index.count / 3;
-    const range = (water ? 7.9 : Math.min(3.8, Math.max(2.45, 115 / Math.sqrt(cost)))) * (compact ? 0.89 : 1);
-    const model = batch(g, water ? pond : detail, compact ? 290 : 480);
+    const range =
+      (water ? 8.3 : id >= 51 ? 9 : Math.min(6, Math.max(3.45, 165 / Math.sqrt(cost)))) *
+      (compact ? 0.81 : 1);
+    const model = batch(g, water ? pond : id >= 51 ? shrub : detail, compact ? 290 : 480);
     if (water) model.layers.enable(1);
     return { model, w, h, center, range, water };
   });
@@ -978,6 +1045,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
       mesh.geometry.dispose();
       mesh.dispose();
     }
+    shrub.dispose();
     detail.dispose();
     distant.dispose();
     pond.dispose();
@@ -985,12 +1053,12 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, clock, compact) {
   return { paint, dispose, hull };
 }
 
-export function createBotany(THREE, scene, layout) {
+export function createBotany(THREE, scene, layout, trunks = []) {
   const group = new THREE.Group();
   group.name = 'Garden planting';
   scene.add(group);
   const clock = { value: 0 };
-  const { bins, labels } = plantGarden(layout);
+  const { bins, labels } = plantGarden(layout, trunks);
   const compact =
     typeof matchMedia !== 'undefined' && matchMedia('(max-width: 780px), (pointer: coarse)').matches;
   const loader = new THREE.TextureLoader();
@@ -1007,18 +1075,26 @@ export function createBotany(THREE, scene, layout) {
     else maps.push(map);
     return map;
   }
+  function models(name) {
+    return fetch(ASSETS + name).then((response) => {
+      if (!response.ok) throw new Error('The garden plant models could not be loaded');
+      return response.arrayBuffer();
+    });
+  }
   const ready = Promise.all([
     texture('botanical.webp'),
     texture('borders.webp'),
-    fetch(ASSETS + 'undergrowth.bin').then((response) => {
-      if (!response.ok) throw new Error('The garden plant models could not be loaded');
-      return response.arrayBuffer();
-    }),
-  ]).then(([detail, distance, buffer]) => {
+    texture('shrub.webp'),
+    models('undergrowth.bin'),
+    models('shrub.bin'),
+  ]).then(([detail, distance, shrub, buffer, understory]) => {
     if (disposed) return;
     const source = scans(THREE, buffer);
+    scans(THREE, understory).forEach((g, i) => {
+      source[51 + i] = g;
+    });
     const shapes = plants.map((plant, i) => source[i] || specimen(THREE, plant, generator(5271 + i)));
-    batches = makeBatches(THREE, group, shapes, detail, distance, clock, compact);
+    batches = makeBatches(THREE, group, shapes, detail, distance, shrub, clock, compact);
     batches.paint(bins, x, z, yaw);
   });
   let lastSlope = Infinity;

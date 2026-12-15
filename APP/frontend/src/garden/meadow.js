@@ -33,19 +33,19 @@ function groundSampler(field) {
   };
 }
 
-function tuft() {
+function tuft(compact) {
   const positions = [],
     normals = [],
     colors = [],
     indices = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < (compact ? 7 : 10); i++) {
     const angle = i * 2.4,
       c = Math.cos(angle),
       s = Math.sin(angle);
-    const h = 0.062 + 0.091 * (0.5 + 0.5 * Math.sin(i * 4.2)),
-      width = 0.006 + 0.003 * (i % 3);
-    const bend = 0.045 + 0.023 * (i % 4),
-      offset = 0.019 * i;
+    const h = 0.061 + 0.121 * (0.5 + 0.5 * Math.sin(i * 4.2)),
+      width = 0.007 + 0.0032 * (i % 3);
+    const bend = 0.048 + 0.032 * (i % 4),
+      offset = 0.015 * i;
     const a = positions.length / 3;
     for (const [t, k] of [
       [0, -1],
@@ -57,8 +57,8 @@ function tuft() {
       const r = offset + bend * t * t;
       positions.push(c * r - s * width * k, h * t, s * r + c * width * k);
       normals.push(c * 0.28, 0.96, s * 0.28);
-      const illumination = 0.23 + 0.89 * t;
-      colors.push(0.27 * illumination, 0.4 * illumination, 0.105 * illumination);
+      const illumination = (0.13 + 1.06 * t) * (1.01 + k * 0.18 + 0.19 * Math.sin(i * 33));
+      colors.push((0.12 + 0.12 * t) * illumination, (0.26 + 0.113 * t) * illumination, 0.067 * illumination);
     }
     indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2, a + 2, a + 3, a + 4);
   }
@@ -71,10 +71,10 @@ function tuft() {
 }
 
 export function createMeadow(scene, field, compact) {
-  const geometry = tuft(),
+  const geometry = tuft(compact),
     clock = { value: 0 },
     sample = groundSampler(field);
-  const reach = compact ? 7 : 9.5;
+  const reach = compact ? 8 : 10.5;
   const grass = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grass.onBeforeCompile = (shader) => {
     shader.uniforms.gustTime = clock;
@@ -88,9 +88,10 @@ export function createMeadow(scene, field, compact) {
       float phase=dot(root,vec2(.48,.27))-gustTime*1.28;
       float gust=sin(phase)+.38*sin(phase*2.43+root.y*2.8);
       float weight=position.y*position.y;
-      transformed*=f;
+      transformed.y*=f;
       vec4 mvPosition=instanceMatrix*vec4(transformed,1.);
-      mvPosition.xz+=vec2(1.,.54)*gust*weight*1.63*f;
+      mvPosition.xz+=vec2(1.,.54)*gust*weight*1.42*f;
+      vColor.rgb*=1.+(.12*gust+.09*sin(root.x*7.1+root.y*4.7))*position.y*4.;
       mvPosition=viewMatrix*mvPosition;
       gl_Position=projectionMatrix*mvPosition;
     `,
@@ -100,7 +101,7 @@ export function createMeadow(scene, field, compact) {
       '#include <normal_fragment_begin>\n normal*=faceDirection;',
     );
   };
-  const patch = new T.InstancedMesh(geometry, grass, compact ? 2800 : 6200);
+  const patch = new T.InstancedMesh(geometry, grass, compact ? 5300 : 11600);
   patch.count = 0;
   patch.frustumCulled = false;
   patch.receiveShadow = true;
@@ -125,17 +126,28 @@ export function createMeadow(scene, field, compact) {
     const x0 = ix * size,
       z0 = iz * size,
       list = [];
-    const count = compact ? 42 : 60;
+    const count = compact ? 63 : 92;
     for (let i = 0; i < count; i++) {
       const x = x0 + size * rand(),
         z = z0 + size * rand();
       if (!layout.isClear(x, z, 0.056)) continue;
+      // The landward end of each ramp extends past the gravel path.
+      if (
+        layout.docks.some((d) => {
+          const dx = x - d.shoreX,
+            dz = z - d.shoreZ,
+            a = Math.sin(d.yaw),
+            b = Math.cos(d.yaw);
+          return Math.abs(dx * b + dz * a) < 1.57 && Math.abs(dx * a - dz * b) < 5.55;
+        })
+      )
+        continue;
       const { y, shade } = sample(x, z);
       const wave = Math.sin(x * 0.65 + z * 0.88) * Math.cos(z * 0.53 - x * 0.32);
-      const tall = clamp(0.77 + 0.73 * rand() + wave * 0.46, 0.42, 1.94);
+      const tall = clamp(0.68 + 0.65 * rand() + wave * 0.59, 0.37, 1.84);
       const az = rand() * Math.PI * 2,
         scale = 0.76 + 0.64 * rand();
-      const light = shade * (0.6 + 0.55 * rand());
+      const light = shade * (0.49 + 0.55 * rand());
       list.push({
         x,
         y: y - 0.013,

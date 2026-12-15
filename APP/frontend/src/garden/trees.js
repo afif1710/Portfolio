@@ -110,7 +110,10 @@ function buildTree(T, kind, detail) {
     const direction = end.clone().sub(start).normalize();
     const tangent = Math.abs(direction.y) > 0.98 ? new V(1, 0, 0) : up.clone();
     const across = direction.clone().cross(tangent).normalize().applyAxisAngle(direction, twist);
-    const normal = new V(end.x * 0.3, 0.8 + (end.y / height - 0.55) * 2, end.z * 0.3).normalize();
+    // Orient each spray by its branch as well as its place in the crown.
+    const normal = new V(end.x * 0.26, 0.32 + (end.y / height - 0.55) * 2.65, end.z * 0.26)
+      .addScaledVector(direction, 0.64)
+      .normalize();
     const steps = kind === 'palm' || (detail && width > 1.4) ? 2 : 1;
     for (let row = 0; row <= steps; row++) {
       const t = row / steps;
@@ -131,7 +134,7 @@ function buildTree(T, kind, detail) {
         );
         // Self-occlusion around the stem and a lighter, thinner growing tip.
         const exposed = Math.min(1, Math.hypot(point.x, point.z) / (height * spec.spread));
-        const light = (0.53 + 0.46 * t) * (0.75 + (0.29 * end.y) / height) * (0.74 + 0.29 * exposed);
+        const light = (0.49 + 0.59 * t) * (0.39 + (0.77 * end.y) / height) * (0.48 + 0.58 * exposed);
         leaves.colors.push(color[0] * light, color[1] * light, color[2] * light);
       }
       if (row) {
@@ -171,25 +174,33 @@ function buildTree(T, kind, detail) {
   function broadleaf() {
     const willow = kind === 'willow',
       blossom = kind === 'bloom';
-    const limbCount = willow ? 15 : 13;
+    const limbCount = willow ? 16 : blossom ? 17 : 16;
     // Advance the same random sequence for both LODs to keep the crown,
     // branch junctions and blossom colours stable as the camera approaches.
     const twigCount = 5;
     for (let i = 0; i < limbCount; i++) {
       const fraction = i / (limbCount - 1);
       const azimuth = PHYLLOTAXIS * i + random() * 0.54;
-      const ring = 3 + Math.floor(fraction * 4.4);
+      const ring = 2 + Math.floor(fraction * 5.65 + 0.3);
       const base = trunk[ring].clone().lerp(trunk[ring + 1], random() * 0.75);
       const spread =
-        height * spec.spread * Math.sqrt(1 - 0.93 * fraction * fraction) * (0.69 + random() * 0.27);
-      const rise = height * ((willow ? 0.56 : 0.38) + fraction * (willow ? 0.29 : 0.52) + random() * 0.068);
-      const knee = base.clone().add(radial(azimuth - 0.23, spread * 0.36, (rise - base.y) * 0.55));
+        height * spec.spread * Math.sqrt(1 - 0.93 * fraction * fraction) * (0.68 + random() * 0.4);
+      const rise = height * ((willow ? 0.46 : 0.23) + fraction * (willow ? 0.36 : 0.64) + random() * 0.132);
+      const knee = base
+        .clone()
+        .add(
+          radial(
+            azimuth - 0.09 + 0.42 * Math.sin(i * 4),
+            spread * 0.38,
+            (rise - base.y) * (0.61 + 0.22 * Math.sin(i * 1.7)),
+          ),
+        );
       const tip = radial(azimuth, spread, rise);
       const fork = knee
         .clone()
         .lerp(tip, 0.6)
         .add(radial(azimuth + 1.3, radius * 0.55, 0.1));
-      const thickness = radius * (0.48 - 0.31 * fraction);
+      const thickness = radius * (0.394 - 0.27 * fraction);
       limb([base, knee, fork, tip], [thickness, thickness * 0.76, thickness * 0.45, 0.016], detail ? 7 : 4);
       for (let j = 0; j < twigCount; j++) {
         const along = (j + 0.43) / twigCount;
@@ -206,12 +217,12 @@ function buildTree(T, kind, detail) {
         if (kind === 'fruit' && detail && (i + j) % 2 === 0) fruit.push(elbow);
         if (detail) limb([start, elbow, crown], [thickness * 0.44, thickness * 0.23, 0.009], 5);
         else limb([start, crown], [thickness * 0.38, 0.008], 3);
-        const shoots = 6;
+        const shoots = 7;
         for (let k = 0; k < shoots; k++) {
           const az = k * PHYLLOTAXIS + a;
           const attachment = elbow.clone().lerp(crown, k / (shoots - 1));
-          const scale = height * (detail ? 0.122 : 0.154) * (0.76 + 0.5 * random());
-          const pitch = -0.59 + random() * 1.78;
+          const scale = height * (detail ? 0.121 : 0.149) * (0.71 + 0.63 * random());
+          const pitch = -0.87 + random() * 1.99 + fraction * 0.23;
           const endpoint = attachment
             .clone()
             .add(radial(az, scale * Math.cos(pitch), scale * Math.sin(pitch)));
@@ -221,10 +232,10 @@ function buildTree(T, kind, detail) {
           const shade = 0.68 + 0.55 * random();
           const tint =
             tile === 3
-              ? [1.15 * shade, 0.8 * shade, 1.17 * shade]
+              ? [1.21 * shade, 0.89 * shade, 1.1 * shade]
               : red
-                ? [1.4, 0.41, 0.51]
-                : [0.85 * shade, 1.05 * shade, 0.84 * shade];
+                ? [1.21, 0.405, 0.53]
+                : [0.82 * shade, 0.95 * shade, 1.07 * shade];
           const twist = (random() - 0.5) * 2.8;
           if (!detail && k % 2) continue;
           shoot(attachment, endpoint, scale * (middle ? 1.05 : 1.15), tile, twist, tint, scale * 0.14);
@@ -382,8 +393,12 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
           vec3 sight=normalize(cameraPosition-worldLeaf);
           float back=pow(max(dot(-sight,light),0.),5.);
           float rim=pow(1.-abs(clamp(dot(sight,crownNormal),-1.,1.)),3.);
-          vColor.rgb*=vec3(.62,.71,.68)+vec3(.93,.85,.67)*max(0.,lit)
-            +vec3(.69,.64,.25)*back*(.53+.64*tips)+vec3(.15,.19,.11)*rim;
+          vColor.rgb*=vec3(.32,.41,.49)+vec3(1.31,1.14,.76)*max(0.,lit)
+            +vec3(.97,.79,.25)*back*(.53+.64*tips)+vec3(.16,.19,.11)*rim;
+          // Dappled transmission through neighbouring boughs, fixed in light space.
+          vec2 beam=worldLeaf.xz+worldLeaf.y*vec2(.769,.538);
+          float mottling=sin(beam.x*2.41+sin(beam.y*2.8))*cos(beam.y*2.02-beam.x*.51);
+          vColor.rgb*=.94+.34*mottling;
         #endif`,
       );
   };
@@ -587,7 +602,20 @@ export function createTrees(T, scene, layout, compact = false) {
   const materials = treeMaterials(T, clock, loader);
   const texture = loader.load(ASSETS + 'grove.webp');
   texture.colorSpace = T.SRGBColorSpace;
-  const distant = blendLevels(new T.MeshBasicMaterial({ map: texture, alphaTest: 0.35, side: T.DoubleSide }));
+  const backdrop = new T.MeshBasicMaterial({ map: texture, alphaTest: 0.32, side: T.DoubleSide });
+  backdrop.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <color_vertex>',
+      `
+      #include <color_vertex>
+      // Turn the lit side of the baked crowns toward the same sun as the near trees.
+      vec2 branch=(mat3(instanceMatrix)*position).xz;
+      float side=dot(normalize(branch+vec2(.001)),vec2(-.82,-.57));
+      vColor.rgb*=vec3(.82,.91,1.)*(.86+.24*side);
+    `,
+    );
+  };
+  const distant = blendLevels(backdrop);
   const { placements, colliders, labels } = plantGarden(T, layout);
   const layers = new Map();
   const fruitSurface = new T.MeshStandardMaterial({ roughness: 0.58 });
@@ -716,6 +744,7 @@ export function createTrees(T, scene, layout, compact = false) {
     ready,
     update,
     labels,
+    grove: texture,
     colliders,
     dispose,
     bakeShade(gl) {

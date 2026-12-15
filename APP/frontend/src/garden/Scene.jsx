@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useRef } from 'react';
 import * as T from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei/core/Texture';
+import { woodedHills } from './hills';
 import { createTrees } from './trees';
 import { createBotany } from './botany';
 import { createMeadow } from './meadow';
@@ -45,8 +46,9 @@ function World({ game }) {
     const materials = surfaceMaterials(images),
       grounds = makeGrounds(scene, materials, gl);
     const trees = createTrees(T, scene, layout, compact);
+    woodedHills(scene, trees.grove, materials.maps.lawn);
     trees.shadeGround(grounds.field);
-    const flowers = createBotany(T, scene, layout),
+    const flowers = createBotany(T, scene, layout, trees.colliders),
       craft = createCraft(T, scene, layout);
     flowers.shadeGround(grounds.field);
     const meadow = createMeadow(scene, grounds.field, compact);
@@ -254,7 +256,7 @@ function Scene({ game, paused }) {
       frameloop={paused ? 'demand' : 'always'}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       dpr={game.resolution || 1}
-      camera={{ fov: 61, near: 0.035, far: 610, position: [0, 3.4, 125] }}
+      camera={{ fov: 61, near: 0.035, far: 1550, position: [0, 3.4, 125] }}
     >
       <Suspense fallback={null}>
         <World game={game} />

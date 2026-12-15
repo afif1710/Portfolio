@@ -7,6 +7,7 @@ export const surfaceFiles = [
   'daylight',
   'lawn',
   'lawn-n',
+  'soil',
   'path',
   'path-n',
   'gravel',
@@ -41,6 +42,8 @@ export function surfaceMaterials(images) {
   grass.vertexColors = true;
   grass.onBeforeCompile = (shader) => {
     shader.uniforms.shoreRock = { value: maps.rock };
+    shader.uniforms.earth = { value: maps.soil };
+    shader.uniforms.blades = { value: maps['lawn-n'] };
     shader.vertexShader =
       'varying vec3 worldPoint;\n' +
       shader.vertexShader.replace(
@@ -48,26 +51,53 @@ export function surfaceMaterials(images) {
         '#include <begin_vertex>\n worldPoint=position;',
       );
     shader.fragmentShader =
-      'uniform sampler2D shoreRock; varying vec3 worldPoint;\n' +
+      'uniform sampler2D shoreRock, earth, blades; varying vec3 worldPoint;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
       vec2 p=worldPoint.xz;
-      vec3 blade=texture2D(map,p/3.5).rgb;
-      vec3 variation=texture2D(map,(p.yx+8.)/21.).rgb;
-      vec3 field=blade*vec3(.48,.82,.48)*clamp(variation.g*2.5+.52,.51,1.19);
+      vec3 blade=texture2D(map,p/2.6).rgb;
+      vec3 variation=texture2D(map,(p.yx+8.)/17.).rgb;
+      vec3 bump=texture2D(blades,p/2.6).rgb-.5;
+      float sweep=sin(p.x*.34+p.y*.27+variation.r*4.)*sin(p.x*.22-p.y*.13);
+      float wear=clamp(.79+variation.g*1.22+.18*sweep+dot(bump.xy,vec2(-.54,.47)),.50,1.48);
+      vec3 field=blade*mix(vec3(.215,.59,.49),vec3(.49,.83,.59),clamp(.37+variation.g*1.8+sweep*.33,0.,1.))*wear;
+      // Accumulated shade and root density break up the lawn under beds.
+      vec3 soil=texture2D(earth,p*.57+variation.rg*.042).rgb;
+      float roots=1.-smoothstep(.23,.68,vColor.g+.19*(blade.r-.18));
+      field=mix(field,soil*vec3(1.42,1.28,.98),roots*.82);
       if(worldPoint.y<1.){
-        vec3 earth=texture2D(shoreRock,p/2.7).rgb*.63;
-        field=mix(earth,field,smoothstep(.13,.86,worldPoint.y+.18*blade.r));
-        field=mix(vec3(.018,.08,.068),field,smoothstep(-1.2,.12,worldPoint.y));
+        vec3 bank=texture2D(shoreRock,p/2.7).rgb*(.45+variation.g);
+        field=mix(bank,field,smoothstep(.13,.83,worldPoint.y+.28*blade.r));
+        field=mix(vec3(.012,.045,.033),field,smoothstep(-1.55,.14,worldPoint.y));
       }
       diffuseColor.rgb=field;
     `,
       );
   };
-  const brick = surface('path', 0xffe5cc, 0.57);
-  const gravel = surface('gravel', 0xc4a482);
+  const brick = surface('path', 0xffebd5, 0.76);
+  const gravel = surface('gravel', 0xb4a688);
   for (const mat of [brick, gravel]) {
+    // Centimetre-scale dirt, lichen and aggregate on the shoulders.
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.edgeSoil = { value: maps.soil };
+      shader.vertexShader =
+        'attribute float verge; varying float shoulder;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n shoulder=verge;');
+      shader.fragmentShader =
+        'uniform sampler2D edgeSoil; varying float shoulder;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+          #include <map_fragment>
+          vec3 grit=texture2D(edgeSoil,vMapUv*.83).rgb;
+          float roughnessMask=texture2D(edgeSoil,vMapUv*.13).g;
+          float age=smoothstep(.76,1.08,shoulder+.24*grit.r+.43*roughnessMask);
+          diffuseColor.rgb*=.84+roughnessMask*1.37+.5*grit.r;
+          diffuseColor.rgb=mix(diffuseColor.rgb,grit*vec3(1.15,1.32,.87),age*.46);
+        `,
+        );
+    };
     mat.polygonOffset = true;
     mat.polygonOffsetFactor = -1;
     mat.polygonOffsetUnits = -1;
@@ -113,6 +143,7 @@ function ground(scene, mat) {
     let distance = 0;
     const vertices = [],
       uv = [],
+      verge = [],
       indices = [];
     const count = 3;
     function section(x, z, angle) {
@@ -122,6 +153,7 @@ function ground(scene, mat) {
           pz = z + Math.sin(angle) * side;
         vertices.push(px, height(px, pz) + 0.035 + (type === 'brick' ? 0.009 : 0), pz);
         uv.push(side / 2.1, distance / 2.1);
+        verge.push((Math.abs(side) * 2) / width);
         const j = vertices.length / 3 - 1;
         if (k > 0 && j > count) indices.push(j - count - 2, j - 1, j - count - 1, j - 1, j, j - count - 1);
       }
@@ -151,6 +183,7 @@ function ground(scene, mat) {
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('verge', new T.Float32BufferAttribute(verge, 1));
     geo.setIndex(indices);
     geo.computeVertexNormals();
     strips[type].push(geo);
@@ -246,7 +279,7 @@ function shoreStones(scene, material) {
     pos.setXYZ(i, x * scale, y * scale, z * scale);
   }
   rock.computeVertexNormals();
-  const stones = new T.InstancedMesh(rock, material, 920),
+  const stones = new T.InstancedMesh(rock, material, 1450),
     pose = new T.Object3D();
   const hue = new T.Color();
   let seed = 520;
@@ -256,7 +289,7 @@ function shoreStones(scene, material) {
   };
   stones.count = 0;
   for (const p of layout.shoreline) {
-    if (rand() < 0.61) continue;
+    if (rand() < 0.42) continue;
     for (let i = 0; i < 14; i++) {
       const dx = rand() - 0.5,
         dz = rand() - 0.5;
@@ -267,7 +300,8 @@ function shoreStones(scene, material) {
         layout.docks.some((d) => Math.hypot(x - d.shoreX, z - d.shoreZ) < 2)
       )
         continue;
-      const r = (0.09 + Math.pow(rand(), 2) * 0.54) * (1 - Math.abs(dx * dz));
+      if (stones.count === stones.instanceMatrix.count) break;
+      const r = (0.09 + Math.pow(rand(), 2) * 0.51) * (1 - Math.abs(dx * dz));
       pose.position.set(x, height(x, z) - r * 0.095, z);
       pose.rotation.set(rand() * 0.65, rand() * 6, rand() * 0.35);
       pose.scale.set(r * (1 + rand()), r * 0.67, r);
@@ -280,6 +314,41 @@ function shoreStones(scene, material) {
   stones.castShadow = true;
   stones.receiveShadow = true;
   scene.add(stones);
+}
+
+// Tileable slopes of short wind-driven waves. Integer frequencies make
+// the four edges match, even in the small mip levels near the horizon.
+function rippleSlopes() {
+  const size = 192,
+    pixels = new Uint8Array(size * size * 2);
+  const field = new Float32Array(pixels.length);
+  for (let i = 0; i < 32; i++) {
+    const a = 0.72 + 1.12 * Math.sin(i * 13.9);
+    const frequency = 3 + Math.floor(31 * (i / 32) ** 1.8);
+    const dx = Math.round(Math.cos(a) * frequency),
+      dz = Math.round(Math.sin(a) * frequency);
+    const amplitude = 1 / Math.sqrt(1 + frequency * 0.42);
+    const wave = Float32Array.from(
+      { length: size },
+      (_, k) => amplitude * Math.cos((Math.PI * 2 * k) / size + i * 5.123),
+    );
+    for (let j = 0; j < size; j++) {
+      for (let k = 0; k < size; k++) {
+        const offset = (j * size + k) * 2;
+        const h = wave[(dx * k + dz * j + size * 96) % size];
+        field[offset] += h * Math.cos(a);
+        field[offset + 1] += h * Math.sin(a);
+      }
+    }
+  }
+  for (let i = 0; i < field.length; i++) pixels[i] = clamp(128 + field[i] * 26, 0, 255);
+  const texture = new T.DataTexture(pixels, size, size, T.RGFormat);
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.minFilter = T.LinearMipmapLinearFilter;
+  texture.magFilter = T.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 const waterShader = {
@@ -297,7 +366,10 @@ const waterShader = {
     uniform float clock;
     varying vec3 world;
     varying vec4 mirror;
+    varying float deep;
+    attribute float depthBelow;
     void main(){
+      deep=depthBelow;
       vec3 p=position;
       p.z+=.014*sin(p.x*1.2+p.y*.7+clock*1.8)+.009*sin(p.y*3.-clock*2.1);
       world=(modelMatrix*vec4(p,1.)).xyz;
@@ -310,27 +382,36 @@ const waterShader = {
     uniform vec4 boat;
     varying vec3 world;
     varying vec4 mirror;
+    varying float deep;
     void main(){
       vec2 p=world.xz;
       vec3 v=normalize(cameraPosition-world);
-      vec2 wave=texture2D(waveMap,p*.113+vec2(-.019,.009)*clock).rg-.5;
-      wave+=.53*(texture2D(waveMap,p.yx*.39-vec2(.013,.017)*clock).gr-.5);
+      float ripples=.63+.26*sin(p.x*.34+p.y*.4-clock*.56)+.11*sin(p.y*.91-clock*.68);
+      vec2 wave=texture2D(waveMap,p*.098+vec2(-.032,.012)*clock).rg-.5;
+      wave+=.55*(texture2D(waveMap,p.yx*.213-vec2(.019,.033)*clock).gr-.5);
+      wave*=ripples;
       vec2 f=vec2(sin(boat.z),-cos(boat.z));
       vec2 local=vec2(dot(p-boat.xy,vec2(-f.y,f.x)),dot(p-boat.xy,f));
       float rear=-local.y*sign(boat.w);
       float edge=abs(local.x)-.62-max(0.,rear)*.34;
       float wake=exp(-abs(edge)*2.6)*smoothstep(-.9,1.,rear)*(1.-smoothstep(2.,9.,rear))*clamp(abs(boat.w)*.6,0.,1.);
-      wave+=vec2(.065*cos(p.y*6.+clock*1.5),.038*sin(p.x*7.+p.y*2.-clock*1.7));
-      wave+=wake*vec2(.48,.38)*cos(edge*12.-clock*3.);
-      vec3 n=normalize(vec3(wave.x*.24,1.,wave.y*.22));
-      float edgeLight=pow(1.-clamp(dot(v,n),0.,1.),3.);
-      vec2 uv=mirror.xy/max(.001,mirror.w)+wave*vec2(.017,.023);
-      vec3 image=texture2D(tDiffuse,clamp(uv,.001,.999)).rgb;
-      image=mix(vec3(.29,.4,.40),image,reflection);
-      float spec=pow(max(dot(reflect(-normalize(vec3(-.70,1.,-.55)),n),v),0.),240.);
-      vec3 water=mix(vec3(.025,.136,.119),image*vec3(.85,.92,.91),.28+.66*edgeLight);
-      water+=vec3(1.,.86,.60)*2.1*spec+wake*.1;
-      gl_FragColor=vec4(water,.38+.6*edgeLight);
+      wave+=wake*vec2(.47,.36)*cos(edge*12.-clock*3.);
+      vec3 n=normalize(vec3(wave.x*.215,1.,wave.y*.232));
+      float fresnel=pow(1.-clamp(dot(v,n),0.,1.),4.);
+      float distanceToEye=length(cameraPosition-world);
+      vec2 uv=mirror.xy/max(.001,mirror.w)+wave*vec2(.024,.054)/(1.+.012*distanceToEye);
+      vec3 image=texture2D(tDiffuse,clamp(uv,.002,.998)).rgb;
+      image=mix(vec3(.22,.35,.39),image,reflection);
+      float shine=max(dot(reflect(-normalize(vec3(-.77,1.,-.54)),n),v),0.);
+      float spec=pow(shine,1300.)*4.+pow(shine,80.)*.18;
+      // Absorption increases over deeper water. Keep a clear window into
+      // the shallows, including the shoals passing below the gunwales.
+      vec3 depthTint=mix(vec3(.083,.152,.086),vec3(.009,.065,.061),deep);
+      vec3 water=mix(depthTint,image*vec3(.79,.88,.90),.13+.83*fresnel);
+      float hull=length(vec2(local.x,local.y*.36));
+      water*=.57+.43*smoothstep(.54,1.37,hull);
+      water+=vec3(1.,.88,.68)*spec+vec3(.68,.82,.79)*wake*.105;
+      gl_FragColor=vec4(water,mix(.20+.31*deep,.985,fresnel));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -347,9 +428,9 @@ export function makeGrounds(scene, mat, gl) {
   scene.backgroundIntensity = 1.13;
   scene.backgroundRotation.y = 2.12;
   scene.environmentRotation.y = 2.12;
-  scene.fog = new T.FogExp2(0xd3e2e8, 0.00425);
-  const ambience = new T.HemisphereLight(0xf6fcff, 0xaeb499, 1.6);
-  const sun = new T.DirectionalLight(0xffedd3, 2.85);
+  scene.fog = new T.FogExp2(0xb4cfd6, 0.00362);
+  const ambience = new T.HemisphereLight(0xeaf6ff, 0xb9b591, 1.58);
+  const sun = new T.DirectionalLight(0xffecd0, 3.32);
   sun.castShadow = true;
   const mobile = gl.domElement.clientWidth < 780 || window.matchMedia('(pointer:coarse)').matches;
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 1536);
@@ -361,7 +442,13 @@ export function makeGrounds(scene, mat, gl) {
   scene.add(ambience, sun, sun.target);
   ambience.layers.enable(1);
   sun.layers.enable(1);
-  const water = new Reflector(new T.PlaneGeometry(218, 165, 86, 64), {
+  const surface = new T.PlaneGeometry(218, 165, 112, 88);
+  const points = surface.attributes.position;
+  const depth = Float32Array.from({ length: points.count }, (_, i) =>
+    clamp(-height(points.getX(i), -points.getY(i)) / 3.1, 0, 1),
+  );
+  surface.setAttribute('depthBelow', new T.BufferAttribute(depth, 1));
+  const water = new Reflector(surface, {
     shader: waterShader,
     textureWidth: mobile ? 320 : 512,
     textureHeight: mobile ? 192 : 320,
@@ -373,7 +460,7 @@ export function makeGrounds(scene, mat, gl) {
   water.camera.layers.set(1);
   water.rotation.x = -Math.PI / 2;
   const uniforms = water.material.uniforms;
-  uniforms.waveMap.value = mat.maps['gravel-n'];
+  uniforms.waveMap.value = rippleSlopes();
   water.material.transparent = true;
   water.material.depthWrite = false;
   water.renderOrder = 2;
@@ -439,6 +526,7 @@ export function makeGrounds(scene, mat, gl) {
       }
     },
     dispose() {
+      uniforms.waveMap.value.dispose();
       water.dispose();
       sun.shadow.dispose();
       scene.environment = null;

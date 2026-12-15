@@ -36,7 +36,9 @@ function receiveCanopy(material, texture) {
         '#include <opaque_fragment>',
         `
       float sunlight = texture2D(canopyLight, shadeUV).r;
-      outgoingLight *= mix(vec3(.40,.48,.59),vec3(1.),sunlight);
+      outgoingLight *= mix(vec3(.47,.54,.64),vec3(1.),sunlight);
+      // Keep detail in the shadows under layered foliage.
+      outgoingLight += vec3(.012,.015,.017)*(1.-sunlight)*sqrt(max(diffuseColor.rgb,vec3(0.)));
       #include <opaque_fragment>
       `,
       );
@@ -109,7 +111,10 @@ export function bakeCanopy(gl, scene, layers, placements, leaves, compact) {
   }
   const receivers = new Set();
   scene.traverse(({ material, receiveShadow }) => {
-    if (receiveShadow && (material?.isMeshStandardMaterial || material?.isMeshLambertMaterial)) {
+    if (
+      receiveShadow &&
+      (material?.isMeshStandardMaterial || material?.isMeshLambertMaterial || material?.userData?.shadeBeds)
+    ) {
       receivers.add(material);
     }
   });
