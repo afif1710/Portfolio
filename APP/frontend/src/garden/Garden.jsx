@@ -19,19 +19,23 @@ import {
   Play,
   Sailboat,
   ShipWheel,
+  Armchair,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { byId, clamp, docks, entrance, heading } from './layout';
+import { byId, docks, entrance, heading } from './layout';
 import {
   destination,
+  dragView,
   instrument,
   land,
   launch,
   mount,
   nearby,
   newInputs,
+  rest,
+  stand,
   setTrip,
   startState,
   stopMotion,
@@ -74,6 +78,7 @@ const keys = {
 const reset = (game) => {
   Object.assign(game.input, newInputs());
   game.s.dragging = false;
+  game.s.panX = game.s.panY = 0;
 };
 class Boundary extends React.Component {
   state = { failed: false };
@@ -161,7 +166,7 @@ function Instructions({ close }) {
         <dt>B</dt>
         <dd>Park or get a bicycle</dd>
         <dt>E</dt>
-        <dd>Explore a display, board or go ashore</dd>
+        <dd>Explore a display, rest or stand up, board or go ashore</dd>
         <dt>N</dt>
         <dd>Switch between day and night</dd>
         <dt>M / Esc</dt>
@@ -215,7 +220,11 @@ export default function Garden() {
   const interact = () => {
     const p = nearby(s);
     if (!p) return;
-    if (p.kind === 'dock') {
+    if (p.kind === 'gazebo') {
+      if (s.seated) stand(s);
+      else rest(s, p);
+      sceneRef.current?.focus();
+    } else if (p.kind === 'dock') {
       if (s.mode === 'boat') land(s, p);
       else launch(s, p);
     } else {
@@ -298,11 +307,12 @@ export default function Garden() {
       else window.location.hash = 'home';
     } else if (panel) showPanel('');
     else if (focus) leave();
+    else if (s.seated) interact();
     else if (started) menu('pause');
   };
   trigger.current = (e, down) => {
     if (e.metaKey || e.altKey || e.ctrlKey) return;
-    if (e.code === 'Escape' && down) {
+    if (e.code === 'Escape' && down && !e.repeat) {
       back();
       return;
     }
@@ -411,23 +421,21 @@ export default function Garden() {
   };
   const drag = (e) => {
     const pos = pointer.current;
-    if (!pos || pos.id !== e.pointerId) return;
+    if (!pos || pos.id !== e.pointerId || !s.dragging) return;
     const dx = e.clientX - pos.x,
       dy = e.clientY - pos.y;
     pos.x = e.clientX;
     pos.y = e.clientY;
     pos.travel += Math.abs(dx) + Math.abs(dy);
     if (!started || focus) return;
-    if (walking) s.yaw -= dx * 0.005;
-    else s.look = clamp(s.look - dx * 0.005, -1.52, 1.52);
-    s.pitch = clamp(s.pitch + dy * 0.004, -1.07, 0.89);
+    dragView(s, dx, dy, game.reduced);
   };
   const release = (e) => {
     if (pointer.current?.id !== e.pointerId) return;
     const click = pointer.current.travel < 7;
     pointer.current = null;
     s.dragging = false;
-    if (!click || e.type !== 'pointerup') return;
+    if (!click || e.type !== 'pointerup' || stopped) return;
     const hit = game.pick?.(e.clientX, e.clientY);
     if (!started) {
       if (hit === 'bike') enter('bike');
@@ -437,6 +445,7 @@ export default function Garden() {
       if (hit === focus.id && exhibits[focus.id]) change(1);
       return;
     }
+    if (s.seated) return;
     if (hit === 'bike') {
       park();
       return;
@@ -466,6 +475,7 @@ export default function Garden() {
           onPointerMove={drag}
           onPointerUp={release}
           onPointerCancel={release}
+          onLostPointerCapture={release}
           onWheel={(e) => {
             if (game.active && !focus) game.input.pace -= Math.sign(e.deltaY);
           }}
@@ -607,30 +617,38 @@ export default function Garden() {
                   </Control>
                 </div>
               )}
-              <div className="instruments">
-                <div className="speed">
-                  <Mode size={21} />
-                  {hud.reverse ? '−' : ''}
-                  {hud.speed} <small>km/h</small>
-                  <Control title="Pause" onClick={() => menu('pause')}>
-                    <Pause />
-                  </Control>
+              {!hud.seated && (
+                <div className="instruments">
+                  <div className="speed">
+                    <Mode size={21} />
+                    {hud.reverse ? '−' : ''}
+                    {hud.speed} <small>km/h</small>
+                    <Control title="Pause" onClick={() => menu('pause')}>
+                      <Pause />
+                    </Control>
+                  </div>
+                  {!afloat ? (
+                    <button className="convert" onClick={park}>
+                      {walking ? <Bike /> : <Footprints />}
+                      {startText}
+                      <kbd>B</kbd>
+                    </button>
+                  ) : (
+                    <button className="convert" onClick={() => menu('map')}>
+                      <Compass />
+                      Landings<kbd>M</kbd>
+                    </button>
+                  )}
                 </div>
-                {!afloat ? (
-                  <button className="convert" onClick={park}>
-                    {walking ? <Bike /> : <Footprints />}
-                    {startText}
-                    <kbd>B</kbd>
-                  </button>
-                ) : (
-                  <button className="convert" onClick={() => menu('map')}>
-                    <Compass />
-                    Landings<kbd>M</kbd>
-                  </button>
-                )}
-              </div>
+              )}
               <div className="context">
-                {status ? (
+                {status?.kind === 'gazebo' ? (
+                  <button className="pill cream" onClick={interact}>
+                    {hud.seated ? <Footprints /> : <Armchair />}
+                    {hud.seated ? 'Stand up' : 'Rest here'}
+                    <kbd>E</kbd>
+                  </button>
+                ) : status ? (
                   <button className="pill cream" onClick={interact}>
                     {status.kind === 'dock' ? <ShipWheel /> : <Leaf />}
                     {status.kind === 'dock'
@@ -653,7 +671,7 @@ export default function Garden() {
                 )}
               </div>
               <MiniMap hud={hud} open={() => menu('map')} />
-              <Pad game={game} />
+              {!hud.seated && <Pad game={game} />}
             </>
           )}
         </>

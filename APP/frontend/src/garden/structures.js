@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { groundSampler } from './meadow';
+import { createGazebos } from './gazebos';
 import { docks, height, layout, sights, stops } from './layout';
 import { captions, exhibits, portrait, skills } from './collection';
 import profile from '../data/profile.json';
@@ -75,7 +77,7 @@ function inscription(width, h, paint) {
   return new T.MeshStandardMaterial({ map, roughness: 0.55, emissiveMap: map, emissive: 0x888888 });
 }
 
-export function makeStructures(scene, mat) {
+export function makeStructures(scene, mat, field) {
   const brass = new T.MeshStandardMaterial({ color: 0xc79a54, metalness: 0.71, roughness: 0.32 });
   const iron = new T.MeshStandardMaterial({ color: 0x17352c, metalness: 0.5, roughness: 0.47 });
   const light = new T.MeshStandardMaterial({ color: 0xffeec0, emissive: 0xffd695, emissiveIntensity: 1.35 });
@@ -452,6 +454,7 @@ export function makeStructures(scene, mat) {
   for (const site of sights.filter((_, i) => i % 2 === 0)) {
     seedTray(site.x - Math.cos(site.yaw) * 2.42, site.z - Math.sin(site.yaw) * 2.42, site.yaw);
   }
+  const shelters = createGazebos(scene, mat.maps, colliders, lanterns, groundSampler(field));
   return {
     colliders,
     feeders,
@@ -464,6 +467,7 @@ export function makeStructures(scene, mat) {
       }
     },
     update(s) {
+      shelters.update(s);
       for (const { root, range } of places)
         root.visible = Math.hypot(root.position.x - s.x, root.position.z - s.z) < range;
       for (const entry of displays) {
@@ -474,6 +478,7 @@ export function makeStructures(scene, mat) {
       }
     },
     dispose() {
+      shelters.dispose();
       mats.forEach((m) => m.map.dispose());
     },
   };

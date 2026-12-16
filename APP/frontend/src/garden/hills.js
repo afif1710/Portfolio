@@ -132,7 +132,7 @@ export function woodedHills(scene, grove, ground, dusk) {
               ? `
             vec4 leaves=texture2D(tex,coord);
             if(leaves.a<.27)discard;
-            vec3 rgb=leaves.rgb*tint;
+            vec3 rgb=leaves.rgb*tint*(.79/max(.27,leaves.a));
           `
               : `
             vec2 point=(world.xz+world.y*vec2(.5,.81));

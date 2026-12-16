@@ -1,5 +1,5 @@
 import { bakeCanopy } from './sunlight';
-import { detailLevel, upload, viewSlope } from './foliage';
+import { detailLevel, upload, samplePigmentAtlas, viewSlope } from './foliage';
 const ASSETS = '/garden/trees/';
 const TURN = Math.PI * 2;
 const PHYLLOTAXIS = Math.PI * (3 - Math.sqrt(5));
@@ -397,15 +397,13 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
           vec3 crownNormal=normalize(mat3(instanceMatrix)*normal);
           vec3 light=normalize(vec3(-.77,1.,-.54));
           float lit=dot(crownNormal,light);
-          vec3 sight=normalize(cameraPosition-worldLeaf);
-          float back=pow(max(dot(-sight,light),0.),5.);
-          float rim=pow(1.-abs(clamp(dot(sight,crownNormal),-1.,1.)),3.);
-          vColor.rgb*=vec3(.32,.41,.49)+vec3(1.31,1.14,.76)*max(0.,lit)
-            +vec3(.97,.79,.25)*back*(.53+.64*tips)+vec3(.16,.19,.11)*rim;
-          // Dappled transmission through neighbouring boughs, fixed in light space.
+          // Keep light on the same side of each spray when the viewer turns.
+          // Through-light follows the back of a leaf, never the camera.
+          vec3 beamLight=vec3(.40,.47,.51)+vec3(1.21,1.06,.76)*max(0.,lit)
+            +vec3(.37,.34,.16)*max(0.,-lit)*(.53+.64*tips);
           vec2 beam=worldLeaf.xz+worldLeaf.y*vec2(.769,.538);
           float mottling=sin(beam.x*2.41+sin(beam.y*2.8))*cos(beam.y*2.02-beam.x*.51);
-          vColor.rgb*=.94+.34*mottling;
+          vColor.rgb*=beamLight*(.97+.29*mottling);
         #endif`,
       );
   };
@@ -594,6 +592,28 @@ function shadeGround(field, trees) {
   color.needsUpdate = true;
 }
 
+function distanceCanopy(T, loader) {
+  const texture = loader.load(ASSETS + 'grove.webp?v=pigment-1');
+  texture.colorSpace = T.SRGBColorSpace;
+  const backdrop = new T.MeshBasicMaterial({ map: texture, alphaTest: 0.32, side: T.DoubleSide });
+  backdrop.onBeforeCompile = (shader) => {
+    samplePigmentAtlas(shader);
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <color_vertex>',
+      `
+      #include <color_vertex>
+      vec2 branch=(mat3(instanceMatrix)*position).xz;
+      float side=dot(normalize(branch+vec2(.001)),vec2(-.82,-.57));
+      // Approximate the mean irradiance of the curved leaf normals on
+      // the two silhouettes. The lower boughs receive less skylight.
+      float heightInTile=fract(uv.y*4.);
+      vColor.rgb*=vec3(.69,.72,.63)*(.77+.42*side+.39*heightInTile);
+    `,
+    );
+  };
+  return backdrop;
+}
+
 export function createTrees(T, scene, layout, compact = false) {
   const root = new T.Group();
   root.name = 'Garden canopy';
@@ -606,21 +626,7 @@ export function createTrees(T, scene, layout, compact = false) {
   });
   const loader = new T.TextureLoader(manager);
   const materials = treeMaterials(T, clock, loader);
-  const texture = loader.load(ASSETS + 'grove.webp');
-  texture.colorSpace = T.SRGBColorSpace;
-  const backdrop = new T.MeshBasicMaterial({ map: texture, alphaTest: 0.32, side: T.DoubleSide });
-  backdrop.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <color_vertex>',
-      `
-      #include <color_vertex>
-      // Turn the lit side of the baked crowns toward the same sun as the near trees.
-      vec2 branch=(mat3(instanceMatrix)*position).xz;
-      float side=dot(normalize(branch+vec2(.001)),vec2(-.82,-.57));
-      vColor.rgb*=vec3(.82,.91,1.)*(.86+.24*side);
-    `,
-    );
-  };
+  const backdrop = distanceCanopy(T, loader);
   const { placements, colliders, labels } = plantGarden(T, layout);
   const layers = new Map();
   const branches = new Map();
@@ -742,7 +748,7 @@ export function createTrees(T, scene, layout, compact = false) {
     ready,
     update,
     labels,
-    grove: texture,
+    grove: backdrop.map,
     perches() {
       const perches = [];
       for (const p of placements) {

@@ -6,6 +6,7 @@ import {
   distance,
   docks,
   entrance,
+  gazebos,
   layout,
   route,
   shoreline,
@@ -16,15 +17,15 @@ import { crossing } from './motion';
 import { captions, exhibits } from './collection';
 
 const points = (ps) => ps.map((p) => p.x.toFixed(2) + ',' + p.z.toFixed(2)).join(' ');
-const ink = { work: '#a34c2c', dock: '#136778', garden: '#48673c', landmark: '#283f32' };
-const groups = { Portfolio: stops, 'Boat landings': docks, Gardens: sights };
+const ink = { work: '#a34c2c', dock: '#136778', garden: '#48673c', gazebo: '#855528', landmark: '#283f32' };
+const groups = { Portfolio: stops, 'Boat landings': docks, Gardens: sights, Gazebos: gazebos };
 const groupOf = (p) => Object.keys(groups).find((k) => groups[k].includes(p));
 const numberOf = (p) => (p === entrance ? '⌂' : groups[groupOf(p)].indexOf(p) + 1);
 
 // Fit the active loop, visitor and route together. Size text and targets in
 // screen pixels so controls stay usable on small screens and while zooming.
 function mapFrame(width, height, tab, hud, point, track, zoom) {
-  const overview = zoom < 0 || tab === 'Gardens';
+  const overview = zoom < 0 || tab === 'Gardens' || tab === 'Gazebos';
   const rx = overview ? 363 : 136,
     rz = overview ? 266 : 134;
   const places = [hud, point, ...track];
@@ -46,21 +47,54 @@ function mapFrame(width, height, tab, hud, point, track, zoom) {
   };
   const compact = Math.min(width, height) < 470;
   const radius = overview && tab === 'Portfolio' && scale > 1.5 ? 6 : compact ? (height < 275 ? 9 : 11) : 13;
-  const pins = [...groups[tab], entrance].filter(inside);
+  // The gate has a dedicated return button. Keep the rest-stop layer
+  // clear of duplicate gate and parking icons on a narrow map.
+  const pins = (tab === 'Gazebos' ? gazebos : [...groups[tab], entrance]).filter(inside);
+  const offsets = new Map();
+  if (tab === 'Gazebos') {
+    // Leave the visitor and the route at their exact coordinates. If a
+    // numbered pin would cover the visitor, attach it with a short leader.
+    const [mx, my] = screen(hud);
+    const gap = radius + 16;
+    for (const pin of pins) {
+      const [px, py] = screen(pin);
+      if (Math.hypot(px - mx, py - my) >= gap) continue;
+      const angle = Math.atan2(py - my, px - mx);
+      for (const turn of [0, 1, -1, 2, -2, Math.PI]) {
+        const x = mx + gap * Math.cos(angle + turn),
+          y = my + gap * Math.sin(angle + turn);
+        if (x < radius || x > width - radius || y < radius || y > height - radius) continue;
+        if (
+          pins.some((q) => {
+            const [u, v] = screen(q);
+            return q !== pin && Math.hypot(x - u, y - v) < 2 * radius + 5;
+          })
+        )
+          continue;
+        offsets.set(pin, { dx: x - px, dy: y - py });
+        break;
+      }
+    }
+  }
+  const location = (p) => {
+    const [x, y] = screen(p),
+      offset = offsets.get(p);
+    return offset ? [x + offset.dx, y + offset.dy] : [x, y];
+  };
   const labels = new Map();
   const blocked = [
     [width - 124, height - 82, width, height],
     [width - 105, 0, width, 70],
     [0, height - 58, compact ? 165 : 195, height],
     ...[...pins, hud].map((p) => {
-      const [x, y] = screen(p);
+      const [x, y] = location(p);
       return [x - radius - 4, y - radius - 4, x + radius + 4, y + radius + 4];
     }),
   ];
   // Try both sides, then above/below. Give the current stop first choice.
   for (const p of [point, ...pins.filter((t) => t !== point)]) {
     if (!inside(p) || ((width < 460 || radius < 9) && p !== point)) continue;
-    const [x, y] = screen(p);
+    const [x, y] = location(p);
     const half = 7 + p.title.length * 3.85,
       gap = half + radius + 8;
     const side = p.x < 0 ? -1 : 1;
@@ -90,7 +124,14 @@ function mapFrame(width, height, tab, hud, point, track, zoom) {
       break;
     }
   }
-  return { viewBox: [left, top, scale * width, scale * height].join(' '), scale, pins, radius, labels };
+  return {
+    viewBox: [left, top, scale * width, scale * height].join(' '),
+    scale,
+    pins,
+    radius,
+    labels,
+    offsets,
+  };
 }
 
 const Ground = memo(function Ground() {
@@ -124,6 +165,12 @@ const Ground = memo(function Ground() {
           ry={g.r}
           fill={['#b6ba88', '#d7b18f', '#cebe9d'][i % 3]}
         />
+      ))}
+      {gazebos.map(({ id, x, z, center }) => (
+        <g key={id}>
+          <line x1={x} y1={z} x2={center.x} y2={center.z} stroke="#bd9560" strokeWidth="2.4" />
+          <circle cx={center.x} cy={center.z} r="4.7" fill="#a47447" stroke="#fff1d8" strokeWidth=".95" />
+        </g>
       ))}
       <polygon points={points(shoreline)} fill="#80b6b2" stroke="#4c938f" strokeWidth="2" />
       {[0.92, 0.81, 0.72].map((k) => (
@@ -260,8 +307,8 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
     select(t.id);
     if (groupOf(t) !== tab) setZoom(0);
   };
-  const { viewBox, scale, pins, radius, labels } = mapFrame(...size, tab, hud, p, track, zoom);
-  const atStop = !afloat && distance(hud, p) < 2;
+  const { viewBox, scale, pins, radius, labels, offsets } = mapFrame(...size, tab, hud, p, track, zoom);
+  const atStop = !afloat && (distance(hud, p) < 2 || (hud.near === p && p.kind === 'gazebo'));
   return (
     <section className="atlas paper" aria-label="Garden map">
       <div className="atlas-plan" ref={plan}>
@@ -280,10 +327,11 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
           {pins.map((t) => {
             const active = t === p;
             const label = labels.get(t);
+            const offset = offsets.get(t);
             return (
               <g
                 key={t.id}
-                transform={'translate(' + t.x + ' ' + t.z + ') scale(' + scale + ')'}
+                transform={`translate(${t.x} ${t.z}) scale(${scale}) translate(${offset?.dx || 0} ${offset?.dy || 0})`}
                 aria-pressed={active}
                 onClick={() => choose(t)}
                 className="pin"
@@ -298,6 +346,7 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
                 }}
               >
                 <title>{t.title}</title>
+                {offset && <line x2={-offset.dx} y2={-offset.dy} stroke={ink[t.kind]} strokeWidth="1.6" />}
                 {label?.dy < -32 && (
                   <line x2={label.dx} y2={label.dy} stroke={ink[t.kind]} strokeWidth="1.5" />
                 )}
@@ -334,7 +383,7 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
         </div>
         <div className="mapzoom">
           <button
-            disabled={zoom <= (tab === 'Gardens' ? 0 : -1)}
+            disabled={zoom <= (tab === 'Gardens' || tab === 'Gazebos' ? 0 : -1)}
             onClick={() => setZoom(zoom - 1)}
             aria-label="Zoom out"
           >

@@ -1,6 +1,7 @@
 import { byId, destinations, distance, docks, entrance, route, shoreDistance, stops } from './layout';
 import {
   destination,
+  dragView,
   instrument,
   land,
   launch,
@@ -14,6 +15,30 @@ import {
 } from './motion';
 
 const free = (_, x, z) => ({ x, z });
+
+test.each([30, 60, 120])('pointer motion settles to the same angles at %i fps', (fps) => {
+  const s = startState(),
+    input = newInputs();
+  s.dragging = true;
+  dragView(s, 100, 50);
+  step(s, input, 1 / fps, free);
+  expect(s.yaw).toBeLessThan(0);
+  expect(s.yaw).toBeGreaterThan(-0.42);
+  for (let frame = 1; frame < fps; frame++) step(s, input, 1 / fps, free);
+  expect(s.yaw).toBeCloseTo(-0.42, 5);
+  expect(s.pitch).toBeCloseTo(0.168, 5);
+  dragView(s, 100, 50);
+  visit(s, entrance, 'bike');
+  step(s, input, 1 / fps, free);
+  expect(s.look).toEqual(0);
+  dragView(s, 100, -50, true);
+  expect(s.look).toBeCloseTo(-0.42, 5);
+  expect(s.yaw).toBe(0);
+  launch(s, docks[0]);
+  dragView(s, 100, -50);
+  expect(s.look).toBeCloseTo(-0.42, 5);
+  expect(s.yaw).toBe(docks[0].boatYaw);
+});
 function drive(s, seconds, keys = {}) {
   const input = { ...newInputs(), ...keys };
   for (let i = 0; i < seconds * 60; i++) step(s, input, 1 / 60, free);

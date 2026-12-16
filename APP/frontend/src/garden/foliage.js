@@ -9,6 +9,20 @@ export function detailLevel(previous, distance, near, far, margin) {
   return 2;
 }
 
+// The two distance atlases contain the same pigment as the live meshes,
+// without any baked-in sun or shadow. Each tile reserves headroom for bright
+// tips and stores linear RGB weighted by coverage before sRGB encoding. Undo
+// that weight after mip filtering so transparent texels never grey the edges.
+export function samplePigmentAtlas(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <map_fragment>',
+    `
+      vec4 plant = texture2D(map, vMapUv);
+      diffuseColor *= vec4(plant.rgb / (.72 * max(plant.a, .01)), plant.a);
+    `,
+  );
+}
+
 export function upload(attr, count) {
   attr.clearUpdateRanges();
   attr.addUpdateRange(0, count * attr.itemSize);

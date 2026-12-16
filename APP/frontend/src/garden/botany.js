@@ -1,4 +1,4 @@
-import { detailLevel, upload, viewSlope } from './foliage';
+import { detailLevel, upload, samplePigmentAtlas, viewSlope } from './foliage';
 const ASSETS = '/garden/botany/';
 const TAU = Math.PI * 2;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
@@ -365,7 +365,7 @@ function specimen(T, plant, random, simplified = false) {
       const radial = new T.Vector3(cos(a), -0.94 + 0.49 * t, sin(a)).normalize();
       const axisRotation = new T.Quaternion().setFromUnitVectors(upright, radial);
       const phase = 0.76 * i;
-      surface(10, 4, 5, (u, v) => {
+      surface(simplified ? 6 : 10, simplified ? 2 : 4, 5, (u, v) => {
         const arc = u * TAU;
         const lobe = cos(arc * 5 + phase);
         const lower = cos(arc - a);
@@ -782,6 +782,23 @@ function plantGarden(layout, trunks, lanterns) {
     ) {
       id = 12;
     }
+    // Reserve the paving without changing the random sequence of the
+    // surrounding garden. Each skipped stem would have drawn one LOD seed.
+    // Keep a continuous strip of open water between the lily drifts.
+    const channel =
+      floating(id) &&
+      layout.docks.some((d) => {
+        const dx = x - d.boatX,
+          dz = z - d.boatZ;
+        const along = dx * Math.sin(d.boatYaw) - dz * Math.cos(d.boatYaw);
+        return (
+          along > 2.2 && along < 10.7 && Math.abs(dx * Math.cos(d.boatYaw) + dz * Math.sin(d.boatYaw)) < 1.88
+        );
+      });
+    if (channel || layout.onTerrace(x, z, 0.24)) {
+      rand();
+      return;
+    }
     bin.push({
       id,
       x,
@@ -1014,6 +1031,36 @@ function plantGarden(layout, trunks, lanterns) {
     occupied.add(key);
     add(id, x, layout.height(x, z) - 0.026, z, scale);
   });
+  // Two low crescent borders frame each path and keep the doorway in view.
+  const borders = [
+    [17, 5],
+    [24, 28],
+    [38, 29],
+    [12, 17],
+    [13, 23],
+    [38, 27],
+    [21, 8],
+    [5, 7],
+    [38, 22],
+    [17, 23],
+    [27, 13],
+    [20, 28],
+    [19, 26],
+  ];
+  layout.gazebos.forEach(({ center, sin, cos }, i) => {
+    for (const side of [-1, 1]) {
+      for (let row = 0; row < 3; row++)
+        for (let j = 0; j < 16; j++) {
+          const a = side * (0.33 + (j + rand() * 0.65) * 0.062);
+          const r = 5.76 + 0.36 * row + rand() * 0.18;
+          const x = center.x + r * (Math.sin(a) * cos - Math.cos(a) * sin);
+          const z = center.z + r * (Math.cos(a) * cos + Math.sin(a) * sin);
+          if (!layout.isClear(x, z, 0.28)) continue;
+          const id = borders[i][row === 1 && j % 6 < 4 ? 1 : 0];
+          add(id, x, layout.height(x, z) - 0.025, z, 0.75 + rand() * 0.36);
+        }
+    }
+  });
   return { bins, labels };
 }
 
@@ -1037,7 +1084,7 @@ function distantShape(T, capacity) {
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   g.setAttribute(
     'slot',
-    new T.InstancedBufferAttribute(new Float32Array(capacity * 2), 2).setUsage(T.DynamicDrawUsage),
+    new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(T.DynamicDrawUsage),
   );
   g.setIndex(triangles);
   return g;
@@ -1053,8 +1100,21 @@ function swaying(material, clock, mode, hull) {
       shader.uniforms.hull = hull;
       source = 'uniform vec4 hull;\n' + source;
     }
-    if (!far) {
-      // Translucent edges and the radial veins on the petal atlas tile.
+    // The border atlas stores unlit pigment from the same specimens as
+    // the close meshes. Carry stem height in metres through both paths.
+    source = 'varying float plantHeight;\n' + source;
+    shader.fragmentShader = 'varying float plantHeight;\n' + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+      #include <color_fragment>
+      float exposure=smoothstep(-.15,.75,plantHeight);
+      diffuseColor.rgb*=mix(vec3(.53,.59,.59),vec3(1.24,1.15,1.05),exposure);`,
+    );
+    if (far) {
+      samplePigmentAtlas(shader);
+    } else {
+      // The live mesh adds relief and veins to the common base colour.
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
@@ -1080,26 +1140,34 @@ function swaying(material, clock, mode, hull) {
             : ''
         }
 
-        float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.);
+        // Thin petals transmit some light from the opposite side. The
+        // previous camera-facing rim and additive highlights bleached them.
         float sunFacing=dot(normal,normalize(mat3(viewMatrix)*vec3(-.77,1.,-.54)));
         float through=max(0.,-sunFacing);
-        vec3 transmitted=diffuseColor.rgb*(.1+.34*through+.12*rim);
-        outgoingLight+=transmitted*mix(vec3(.38,.53,.25),vec3(1.,.86,.79),petal);
-        outgoingLight*=1.+petal*(.068*ribs+.19*smoothstep(.68,1.,q.y));
-        outgoingLight*=mix(vec3(.97,1.01,1.),vec3(1.12,1.1,1.01),petal);
-        outgoingLight+=diffuseColor.rgb*(.18+.28*through)*rim;
-        outgoingLight+=diffuseColor.rgb*(.12+.21*petal);
+        float relief=mix(.79,.57,petal);
+        outgoingLight=outgoingLight*relief+diffuseColor.rgb*
+            (mix(.38,.54,petal)+through*mix(.55,.46,petal));
+        outgoingLight*=1.+petal*.051*ribs*(1.-smoothstep(.01,.08,fwidth(q.x)));
         #include <opaque_fragment>`,
       );
     }
+    // Match the sunlight response before the canopy, lamps and tone mapper.
+    // Roll off bright highlights uniformly so they retain the flower's hue.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+        float peak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
+        outgoingLight/=1.+.43*max(0.,peak-.63);
+        #include <opaque_fragment>`,
+    );
     if (far) {
       source =
-        'attribute vec2 slot;\n' +
+        'attribute vec4 slot;\n' +
         source.replace(
           '#include <uv_vertex>',
           `
         #include <uv_vertex>
-        vMapUv = (vMapUv + slot) / vec2(16.,7.);
+        vMapUv = (vMapUv + slot.xy) / vec2(16.,7.);
       `,
         );
     }
@@ -1113,15 +1181,13 @@ function swaying(material, clock, mode, hull) {
       float phase=dot(root,vec2(.48,.27));
       float breeze=sin(phase-1.28*plantTime)+.28*sin(phase*3.7-3.45*plantTime);
       float habit=sin(root.x*4.1-root.y*8.3);
-      float exposure=smoothstep(-.15,.75,position.y${far ? '+.43' : ''});
-      vColor.rgb*=mix(vec3(.53,.59,.59),vec3(1.24,1.15,1.05),exposure);
+      plantHeight=${far ? 'position.y*slot.w+slot.z' : 'position.y'};
       vColor.rgb*=1.+.12*habit+.09*sin(root.x*1.17+root.y*1.3);
-      ${far ? 'vColor.rgb*=vec3(1.26,1.19,1.17);' : ''}
-      float stem=max(0.,position.y${far ? '+ .41' : ''});
+      float stem=max(0.,plantHeight);
       vec2 axis=normalize(instanceMatrix[0].xz);
-      transformed.xz += vec2(axis.x-.54*axis.y,.54*axis.x+axis.y)*(.042*breeze*stem*stem);
-      transformed.x+=.101*habit*stem*stem;
-      transformed.z+=.096*cos(phase*13.7)*stem*stem;
+      vec2 bend=vec2(axis.x-.54*axis.y,.54*axis.x+axis.y)*(.042*breeze)
+                +vec2(.101*habit,.096*cos(phase*13.7));
+      transformed.xz += bend*stem*stem${far ? '*instanceMatrix[1].y/(length(instanceMatrix[0].xz)*slot.w)' : ''};
       ${
         mode === 'water'
           ? `
@@ -1198,14 +1264,17 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     // Keep large flowers in 3D after their seeds and folds become smaller
     // than a pixel. Reusing the seed holds the same heads on the same stems.
     const plant = plants[id];
+    // Small florets can still form a tall, clearly visible spike. Keep
+    // those stems dimensional until the bells occupy only a few pixels.
+    const tall = (plant.form === 'bell' || plant.form === 'spike') && plant.height > 0.6;
     const middle =
-      !water && plant.radius >= 0.049
+      !water && (plant.radius >= 0.049 || tall)
         ? batch(specimen(T, plant, generator(5271 + id), true), detail, 640)
         : null;
     const middleRange = middle
       ? Math.max(
           range + 1.35,
-          (plant.form === 'sunflower' ? 12 : 5.2 + plant.radius * 18) * (compact ? 0.76 : 1),
+          (plant.form === 'sunflower' ? 12 : tall ? 7.4 : 5.2 + plant.radius * 18) * (compact ? 0.76 : 1),
         )
       : range;
     // Reserve full-resolution florets for the first few metres. For the
@@ -1230,7 +1299,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     }
     if (borders.count >= limit) return;
     const i = borders.count++;
-    slots.setXY(i, id % 8, 6 - Math.floor(id / 8));
+    slots.setXYZW(i, id % 8, 6 - Math.floor(id / 8), center, h);
     matrix.set(cos * w, 0, sin * w, x, 0, sy * h, 0, y + center * sy, -sin * w, 0, cos * w, z, 0, 0, 0, 1);
     borders.setMatrixAt(i, matrix);
     borders.setColorAt(i, tint);
@@ -1317,7 +1386,7 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
   }
   const ready = Promise.all([
     texture('botanical.webp'),
-    texture('borders.webp'),
+    texture('borders.webp?v=pigment-1'),
     texture('shrub.webp'),
     models('undergrowth.bin'),
     models('shrub.bin'),

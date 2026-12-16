@@ -5,6 +5,7 @@ import { useTexture } from '@react-three/drei/core/Texture';
 import { createEvening } from './night';
 import { linePaths } from './lanterns';
 import { woodedHills } from './hills';
+import { createDucks } from './ducks';
 import { createWildlife } from './wildlife';
 import { createTrees } from './trees';
 import { createBotany } from './botany';
@@ -13,7 +14,7 @@ import { createCraft } from './craft';
 import { createCollision } from './collision';
 import { makeGrounds, surfaceFiles, surfaceMaterials } from './grounds';
 import { makeStructures } from './structures';
-import { clamp, height, layout } from './layout';
+import { clamp, height, layout, walkingHeight } from './layout';
 import { damp, instrument, step } from './motion';
 
 const files = surfaceFiles.map((name) => '/garden/grounds/' + name + '.webp');
@@ -51,7 +52,8 @@ function World({ game }) {
     const trees = createTrees(T, scene, layout, compact);
     woodedHills(scene, trees.grove, materials.maps.lawn, grounds.dusk);
     trees.shadeGround(grounds.field);
-    const structures = makeStructures(scene, materials);
+    const structures = makeStructures(scene, materials, grounds.field);
+    const ducks = createDucks(scene);
     const updateLights = linePaths(scene, structures, trees.colliders);
     const flowers = createBotany(T, scene, layout, trees.colliders, structures.lanterns),
       craft = createCraft(T, scene, layout);
@@ -102,6 +104,7 @@ function World({ game }) {
           lighting,
           wildlife,
           updateLights,
+          ducks,
           craft,
           structures,
           collision,
@@ -130,6 +133,7 @@ function World({ game }) {
       collision?.dispose();
       lighting?.dispose();
       wildlife?.dispose();
+      ducks.dispose();
       for (const item of [grounds, flowers, meadow, trees, craft, structures]) item.dispose();
       scene.traverse((o) => {
         if (o.isInstancedMesh) o.dispose();
@@ -168,8 +172,8 @@ function World({ game }) {
     const bike = s.mode === 'bike',
       boat = s.mode === 'boat';
     const moving = game.active && !game.reduced;
-    const ground = height(s.x, s.z),
-      hill = height(s.x + Math.sin(s.yaw), s.z - Math.cos(s.yaw)) - ground;
+    const ground = walkingHeight(s.x, s.z),
+      hill = walkingHeight(s.x + Math.sin(s.yaw), s.z - Math.cos(s.yaw)) - ground;
     // The seated view shares the hull's rigid frame. Keep the horizon level
     // throughout a stroke, including while coasting or turning.
     const bob =
@@ -179,7 +183,14 @@ function World({ game }) {
           : 0.028 * Math.sin(w.walk) * Math.min(1, Math.abs(s.speed))
         : 0;
     w.walk += s.speed * dt * 4.8;
-    const y = (boat ? 0.98 : ground + (bike ? 1.55 : 1.64)) + (portrait && (bike || boat) ? 0.14 : 0) + bob;
+    // Settle to the cushion at eye height. A map jump resets the offset
+    // immediately so the view never sweeps through a wall or a railing.
+    const seatDrop = s.seated ? 0.8 - s.seated.seatHeight : 0;
+    const inAisle = w.lastSeat && Math.hypot(s.x - w.lastSeat.center.x, s.z - w.lastSeat.center.z) < 2;
+    w.drop = game.reduced || !(s.seated || inAisle) ? seatDrop : damp(w.drop || 0, seatDrop, 8, dt);
+    if (s.seated || !inAisle || w.drop < 0.001) w.lastSeat = s.seated;
+    const y =
+      (boat ? 0.98 : ground + (bike ? 1.55 : 1.64)) + (portrait && (bike || boat) ? 0.14 : 0) + bob - w.drop;
     const back = game.intro ? clamp(4.45 / camera.aspect - 7, 0, 9) : portrait && (bike || boat) ? 0.145 : 0;
     camera.position.set(s.x - Math.sin(s.yaw) * back, y, s.z + Math.cos(s.yaw) * back);
     // Filter coarse pointer samples while rowing without delaying steering.
@@ -189,7 +200,7 @@ function World({ game }) {
     w.aboard = boat;
     let pitch = game.intro
       ? 0.085
-      : (boat || bike ? -0.12 : -0.077) + w.pitch + (boat ? 0 : clamp(hill, -0.18, 0.18) * 0.65);
+      : (boat || bike ? -0.12 : -0.077) + w.pitch + (boat || s.seated ? 0 : clamp(hill, -0.18, 0.18) * 0.65);
     let yaw = s.yaw + w.look;
     if (s.focus) {
       const p = s.focus;
@@ -220,6 +231,7 @@ function World({ game }) {
     w.updateLights(s);
     w.lighting.update(game.night, game.reduced, Math.min(delta, 0.1));
     w.grounds.update(s.time, s, w.dim, camera);
+    w.ducks.update(s.time, s, game.reduced);
     w.wildlife.update(s.time, camera, w.grounds.dusk.value, game.reduced);
     // Take ownership of the frame so the GPU never renders incomplete geometry.
     gl.render(scene, camera);

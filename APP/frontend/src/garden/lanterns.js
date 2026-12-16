@@ -9,6 +9,7 @@ export function linePaths(scene, structures, trunks) {
   const lamps = structures.lanterns;
   function place(x, z) {
     if (
+      layout.onTerrace(x, z, 0.32) ||
       !layout.isClear(x, z, 0.14) ||
       structures.feeders?.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 2.2 ** 2) ||
       trunks.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + 0.42) ** 2)

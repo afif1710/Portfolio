@@ -19,7 +19,7 @@ function shoreAt(a) {
 }
 export const shoreline = Array.from({ length: 160 }, (_, i) => shoreAt((i / 160) * TAU));
 const smooth = (t) => t * t * (3 - 2 * t);
-export function height(x, z) {
+function naturalHeight(x, z) {
   const d = shoreDistance(x, z);
   if (d < 0) return Math.max(-3.1, 0.27 * d);
   const rolls =
@@ -146,7 +146,87 @@ export const sights = places.map(([id, title, ring, i]) => {
   const p = loopNode(ring, i);
   return { id, title, x: p.x, z: p.z, kind: 'garden', yaw: heading(p, loopNode(ring, i + 1)) };
 });
-export const destinations = [entrance, ...stops, ...docks, ...sights];
+// Existing path nodes make reliable arrival points even when cycling or
+// returning from a boat. Positive local Z faces out towards that path.
+export const gazebos = [
+  ['cedar', 'Cedar gazebo', 1, 4, 21.92, 145.92, 3.58],
+  ['ivory', 'Ivory gazebo', 6, 9, 167.94, 139.55, 3.74],
+  ['bamboo', 'Bamboo gazebo', 8, 8, 215.57, -13.05, 3.04],
+  ['copper', 'Copper gazebo', 9, 10, 116.86, -77.7, 4.04],
+  ['pine', 'Pine gazebo', 2, 123, 40.17, -211.64, 3.14],
+  ['tea', 'Tea gazebo', 13, 9, -93.99, -87.12, 3.55],
+  ['trellis', 'Trellis gazebo', 15, 11, -171.97, -14.5, 3.12],
+  ['rose', 'Rose gazebo', 18, 12, -188.89, 116.96, 3.51],
+  ['woodland', 'Woodland gazebo', 16, 9, -273.1, 11.03, 3.12],
+  ['wisteria', 'Wisteria gazebo', 17, 4, -76.8, 85.94, 3.75],
+  ['reed', 'Reed gazebo', 0, 46, 123.83, 46.62, 3.84],
+  ['slate', 'Slate gazebo', 11, 9, 12.29, -113.81, 3.72],
+  ['lantern', 'Lantern gazebo', 10, 13, 195.31, -148.81, 3.32],
+].map(([style, title, path, i, x, z, radius]) => {
+  const { line, width } = paths[path],
+    p = line[i];
+  const center = { x, z, y: naturalHeight(x, z) };
+  const yaw = heading(p, center);
+  return {
+    id: 'gazebo-' + style,
+    kind: 'gazebo',
+    radius,
+    bench: radius - 0.58,
+    seatHeight: style === 'bamboo' || style === 'tea' ? 0.3 : 0.4,
+    style,
+    title,
+    x: p.x,
+    z: p.z,
+    yaw,
+    center,
+    length: distance(p, center),
+    pathWidth: width,
+    sin: Math.sin(yaw),
+    cos: Math.cos(yaw),
+  };
+});
+
+// Grade a level terrace into the existing slope. Nothing changes on the path.
+export function height(x, z) {
+  const y = naturalHeight(x, z);
+  for (const { center } of gazebos) {
+    const dx = x - center.x,
+      dz = z - center.z;
+    if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue;
+    const d = Math.hypot(dx, dz);
+    return center.y + (y - center.y) * smooth(clamp((d - 5.9) / 3.1, 0, 1));
+  }
+  return y;
+}
+
+export const patioRise = 0.14;
+
+// Ease up the small lip of the brick apron on foot and on a bicycle.
+export function walkingHeight(x, z) {
+  const y = height(x, z);
+  for (const { center } of gazebos) {
+    const dx = x - center.x,
+      dz = z - center.z;
+    if (Math.abs(dx) > 6 || Math.abs(dz) > 6) continue;
+    return y + patioRise * smooth(clamp((5.95 - Math.hypot(dx, dz)) / 1.02, 0, 1));
+  }
+  return y;
+}
+
+export function onTerrace(x, z, margin = 0) {
+  for (const site of gazebos) {
+    const dx = x - site.center.x,
+      dz = z - site.center.z;
+    if (Math.abs(dx) > 18 || Math.abs(dz) > 18) continue;
+    if (dx * dx + dz * dz < (5.36 + margin) ** 2) return true;
+    const across = dx * site.cos + dz * site.sin,
+      along = dz * site.cos - dx * site.sin;
+    if (along > 0 && along < site.length && Math.abs(across) < 1.21 + margin) return true;
+  }
+  return false;
+}
+
+export const destinations = [entrance, ...stops, ...docks, ...sights, ...gazebos];
 export const byId = Object.fromEntries(destinations.map((s) => [s.id, s]));
 const blocks = stops.map((s) => ({ x: s.deskX, z: s.deskZ, r: 4.1 }));
 for (const s of sights) {
@@ -261,11 +341,14 @@ export const layout = {
   stops,
   beds,
   groves,
+  gazebos,
+  walkingHeight,
   docks,
   height,
   shoreDistance,
   pathDistance,
   isClear,
+  onTerrace,
 };
 function closest(p) {
   let best = Infinity,

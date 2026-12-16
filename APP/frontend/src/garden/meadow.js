@@ -4,7 +4,7 @@ import { viewSlope, upload } from './foliage';
 
 // Ground heights and occlusion are sampled from the rendered triangles.
 // Matching the analytical terrain alone leaves tufts floating on steep banks.
-function groundSampler(field) {
+export function groundSampler(field) {
   const g = field.geometry,
     { position, color } = g.attributes;
   const cols = g.parameters.widthSegments + 1,
@@ -130,7 +130,7 @@ export function createMeadow(scene, field, compact) {
     for (let i = 0; i < count; i++) {
       const x = x0 + size * rand(),
         z = z0 + size * rand();
-      if (!layout.isClear(x, z, 0.056)) continue;
+      if (layout.onTerrace(x, z, 0.12) || !layout.isClear(x, z, 0.056)) continue;
       // The landward end of each ramp extends past the gravel path.
       if (
         layout.docks.some((d) => {

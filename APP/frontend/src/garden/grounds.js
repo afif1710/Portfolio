@@ -124,7 +124,17 @@ function ground(scene, mat) {
       v = -p.getY(i) * 2;
     const x = u * (134 + 458 * u * u * u * u),
       z = v * (105 + 355 * v * v * v * v);
-    const y = height(x, z);
+    let y = height(x, z);
+    // A long triangle on the uphill side can span the level pad even
+    // when its vertices lie outside it. Cut back only the high verge.
+    for (const { center } of layout.gazebos) {
+      const dx = x - center.x,
+        dz = z - center.z;
+      if (Math.abs(dx) >= 11 || Math.abs(dz) >= 11 || y <= center.y + 0.08) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < 11 && layout.pathDistance(x, z, true) >= 0.5)
+        y = Math.min(y, center.y + Math.max(0.08, (d - 8.75) * 0.16));
+    }
     p.setXYZ(i, x, y, z);
     t.attributes.uv.setXY(i, x / 3.5, z / 3.5);
     const shade = 0.86 + 0.08 * Math.cos(x * 0.23 + z * 0.4) + 0.07 * Math.sin(z * 0.14);

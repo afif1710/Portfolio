@@ -1026,8 +1026,8 @@ export function createCraft(THREE, scene, layout) {
     const heading = parking.yaw;
     const fx = 0.553 * Math.sin(heading),
       fz = -0.553 * Math.cos(heading);
-    const frontGround = layout.height(parking.x + fx, parking.z + fz);
-    const backGround = layout.height(parking.x - fx, parking.z - fz);
+    const frontGround = layout.walkingHeight(parking.x + fx, parking.z + fz);
+    const backGround = layout.walkingHeight(parking.x - fx, parking.z - fz);
     steering += ((riding ? state.steer * 0.32 : -0.11) - steering) * (1 - Math.exp(-dt * 10));
     bike.position.set(parking.x, (frontGround + backGround) * 0.5 + 0.012, parking.z);
     bike.rotation.set(

@@ -1,4 +1,4 @@
-import { TAU, layout, height, sights, docks, stops } from './layout';
+import { TAU, layout, height, sights, docks, stops, gazebos } from './layout';
 
 const { sin, cos, hypot } = Math;
 const distance = (a, b) => hypot(b.x - a.x, b.z - a.z);
@@ -76,6 +76,15 @@ export function birdRoutes(branches, month, feeders = []) {
   const routes = [],
     available = new Set(branches);
   function open(a, b) {
+    // Keep tree-to-tree flights outside the eaves, even for a long glide.
+    const dx = b.x - a.x,
+      dz = b.z - a.z;
+    for (const { center } of gazebos) {
+      const x = center.x - a.x,
+        z = center.z - a.z;
+      const t = Math.min(1, Math.max(0, (x * dx + z * dz) / (dx * dx + dz * dz)));
+      if ((x - t * dx) ** 2 + (z - t * dz) ** 2 < 5.8 ** 2) return false;
+    }
     for (const f of [0.25, 0.5, 0.75]) {
       const x = a.x + (b.x - a.x) * f,
         z = a.z + (b.z - a.z) * f;

@@ -6,6 +6,7 @@ import {
   docks,
   entrance,
   heading,
+  gazebos,
   height,
   perimeter,
   route,
@@ -39,9 +40,12 @@ export function startState() {
     boat: { x: first.boatX, z: first.boatZ, yaw: first.boatYaw },
     look: 0,
     pitch: 0,
+    panX: 0,
+    panY: 0,
     trip: null,
     message: '',
     until: 0,
+    seated: null,
     moored: first.id,
     auto: false,
     focus: null,
@@ -61,16 +65,48 @@ export function stopMotion(s) {
     pedaling: false,
     auto: false,
     cruise: 0,
+    panX: 0,
+    panY: 0,
     look: 0,
     pitch: 0,
   });
 }
 export function visit(s, p, mode = 'walk') {
   stopMotion(s);
-  Object.assign(s, pose(p), { mode, trip: null, focus: null, message: '', stationary: 0 });
+  Object.assign(s, pose(p), { mode, seated: null, trip: null, focus: null, message: '', stationary: 0 });
+  // Frame the roof as well as the entrance on a map visit. Normal look
+  // controls resume immediately, and pedalling eases the gaze back down.
+  if (p.kind === 'gazebo') s.pitch = mode === 'bike' ? 0.21 : 0.165;
   if (mode === 'bike') s.bike = pose(s);
 }
+// The back cushion faces out through the open bay. Stand in the middle
+// of the aisle so a visitor can leave without clipping the seat or table.
+export function rest(s, site) {
+  if (s.mode === 'boat' || s.seated || site?.kind !== 'gazebo') return;
+  if (s.mode === 'bike') {
+    // Leave the bicycle along the verge of the approach.
+    const z = site.length - site.pathWidth * 0.5 - 0.7;
+    s.bike = {
+      x: site.center.x - z * site.sin + 1.36 * site.cos,
+      z: site.center.z + z * site.cos + 1.36 * site.sin,
+      yaw: site.yaw,
+    };
+  }
+  visit(s, {
+    x: site.center.x + (site.bench - 0.12) * site.sin,
+    z: site.center.z - (site.bench - 0.12) * site.cos,
+    yaw: site.yaw + Math.PI,
+  });
+  s.seated = site;
+  s.pitch = 0.035;
+}
+export function stand(s) {
+  if (!s.seated) return;
+  const { center, yaw } = s.seated;
+  visit(s, { ...center, yaw: yaw + Math.PI });
+}
 export function mount(s, canStand) {
+  if (s.seated) return;
   if (s.mode === 'boat') return;
   if (s.mode === 'bike') {
     const pos = pose(s);
@@ -121,6 +157,7 @@ export function crossing(s, point) {
   return line;
 }
 export function setTrip(s, point) {
+  stand(s);
   const line = s.mode === 'boat' ? crossing(s, point) : route(s, point);
   s.trip = { point, line };
 }
@@ -192,11 +229,41 @@ function boatPose(s, input, dt, thrust, turn) {
   } else s.speed = 0;
   s.boat = pose(s);
 }
+// CSS pixels give mouse and touch the same response regardless of device
+// resolution. On foot a drag changes heading. On a vehicle it only looks.
+function turnView(s, x, y) {
+  if (s.mode === 'walk') s.yaw -= x;
+  else s.look = clamp(s.look - x, -1.52, 1.52);
+  s.pitch = clamp(s.pitch + y, -1.07, 0.89);
+}
+
+export function dragView(s, dx, dy, reduced = false) {
+  const x = dx * 0.0042,
+    y = dy * 0.00336;
+  // The boat camera already filters pointer motion in the render loop.
+  if (reduced || s.mode === 'boat') return turnView(s, x, y);
+  s.panX += x;
+  s.panY += y;
+}
+
 export function step(s, input, dt, move) {
   s.time += dt;
   if (s.focus) return;
+  if (s.panX || s.panY) {
+    // Integrate each drag once, with a short, frame-rate independent ease.
+    const amount = Math.abs(s.panX) + Math.abs(s.panY) < 0.0001 ? 1 : 1 - Math.exp(-36 * dt);
+    turnView(s, s.panX * amount, s.panY * amount);
+    s.panX *= 1 - amount;
+    s.panY *= 1 - amount;
+  }
   const accel = Number(input.forward) - Number(input.back);
   const turn = clamp(Number(input.right) - Number(input.left) + input.turn, -1, 1);
+  if (s.seated) {
+    input.pace = 0;
+    s.steer = damp(s.steer, turn, 10, dt);
+    s.yaw += s.steer * dt * 1.32;
+    return;
+  }
   if (s.mode === 'boat') {
     boatPose(s, input, dt, accel, turn);
   } else {
@@ -246,9 +313,18 @@ export function step(s, input, dt, move) {
   guide(s);
 }
 export function nearby(s) {
+  if (s.seated) return s.seated;
   if (s.mode === 'boat') return docks.find((d) => distance(s, { x: d.boatX, z: d.boatZ }) < 7.5);
   return (
-    docks.find((d) => distance(s, d) < 6) || stops.find((p) => Math.hypot(s.x - p.deskX, s.z - p.deskZ) < 9.5)
+    docks.find((d) => distance(s, d) < 6) ||
+    stops.find((p) => Math.hypot(s.x - p.deskX, s.z - p.deskZ) < 9.5) ||
+    gazebos.find((site) => {
+      const x = s.x - site.center.x,
+        z = s.z - site.center.z;
+      if (x * x + z * z < 7.5 ** 2) return true;
+      const along = z * site.cos - x * site.sin;
+      return along > 0 && along < site.length + 1.2 && Math.abs(x * site.cos + z * site.sin) < 2.35;
+    })
   );
 }
 export function instrument(s) {
@@ -263,6 +339,7 @@ export function instrument(s) {
     bike: { ...s.bike },
     boat: { ...s.boat },
     near: nearby(s),
+    seated: s.seated,
     message: s.until > s.time ? s.message : '',
     auto: s.auto,
     target: trip?.point,
