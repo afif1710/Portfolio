@@ -47,11 +47,12 @@ function mapFrame(width, height, tab, hud, point, track, zoom) {
   };
   const compact = Math.min(width, height) < 470;
   const radius = overview && tab === 'Portfolio' && scale > 1.5 ? 6 : compact ? (height < 275 ? 9 : 11) : 13;
-  // The gate has a dedicated return button. Keep the rest-stop layer
-  // clear of duplicate gate and parking icons on a narrow map.
-  const pins = (tab === 'Gazebos' ? gazebos : [...groups[tab], entrance]).filter(inside);
+  // The gate has a dedicated return button. Give landings and gazebos
+  // room for a nearby visitor marker on small maps.
+  const waterOrRest = tab === 'Gazebos' || tab === 'Boat landings';
+  const pins = (waterOrRest ? groups[tab] : [...groups[tab], entrance]).filter(inside);
   const offsets = new Map();
-  if (tab === 'Gazebos') {
+  if (waterOrRest) {
     // Leave the visitor and the route at their exact coordinates. If a
     // numbered pin would cover the visitor, attach it with a short leader.
     const [mx, my] = screen(hud);
@@ -64,6 +65,7 @@ function mapFrame(width, height, tab, hud, point, track, zoom) {
         const x = mx + gap * Math.cos(angle + turn),
           y = my + gap * Math.sin(angle + turn);
         if (x < radius || x > width - radius || y < radius || y > height - radius) continue;
+        if (compact && y > height - 55 && (x < 155 || x > width - 104)) continue;
         if (
           pins.some((q) => {
             const [u, v] = screen(q);

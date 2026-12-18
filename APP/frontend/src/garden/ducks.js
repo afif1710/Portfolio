@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { docks, clamp, shoreDistance } from './layout';
+import { surfaceHeight } from './waves';
 import { joinery } from './joinery';
 
 // The breast faces +Z. The neck, head, bill and eyes move together around
@@ -92,8 +93,6 @@ export function duckCourse(i, time) {
   return { x: dock.boatX + dx * forward - dz * side, z: dock.boatZ + dz * forward + dx * side };
 }
 
-const surface = (x, z, t) =>
-  0.014 * Math.sin(x * 1.2 - z * 0.7 + t * 1.8) + 0.009 * Math.sin(-z * 3 - t * 2.1);
 function wakeGeometry() {
   const points = [],
     colors = [],
@@ -199,7 +198,7 @@ export function createDucks(scene) {
       }
       if ((duck.x - s.x) ** 2 + (duck.z - s.z) ** 2 > 66 ** 2) continue;
       const phase = time * 2.68 + i * 5.31;
-      const y = surface(duck.x, duck.z, time);
+      const y = surfaceHeight(duck.x, duck.z, time);
       pose.position.set(duck.x, y, duck.z);
       pose.scale.setScalar(i % 2 ? 0.955 : 1.067);
       pose.rotation.set(

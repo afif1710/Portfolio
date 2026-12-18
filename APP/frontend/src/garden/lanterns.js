@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { viewSlope, upload } from './foliage';
 import { height, layout } from './layout';
 
 // Follow the verge by distance along the curve, leaving crossings, benches
@@ -76,7 +77,7 @@ export function linePaths(scene, structures, trunks) {
   turn(2.02, 0.015, 0.044, 0.084, true);
   function batch(geo, mat) {
     const mesh = new T.InstancedMesh(geo, mat, positions.length);
-    positions.forEach((p, i) => mesh.setMatrixAt(i, p));
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.layers.enable(1);
     scene.add(mesh);
     return mesh;
@@ -95,19 +96,38 @@ export function linePaths(scene, structures, trunks) {
   // At distance the glass is subpixel. Keep the glow visible but skip
   // the small metal fixtures outside the current section of the garden.
   let centreX = Infinity,
-    centreZ = Infinity;
-  return function updateLights({ x, z }) {
-    if ((x - centreX) ** 2 + (z - centreZ) ** 2 < 16) return;
+    centreZ = Infinity,
+    direction = Infinity,
+    previousSlope = Infinity;
+  return function updateLights({ x, z }, camera) {
+    const yaw = camera ? -camera.rotation.y : 0,
+      slope = camera ? viewSlope(camera) : -1;
+    if (
+      (x - centreX) ** 2 + (z - centreZ) ** 2 < 16 &&
+      Math.abs(direction - yaw) < 0.12 &&
+      Math.abs(previousSlope - slope) < 0.06
+    )
+      return;
+    direction = yaw;
+    previousSlope = slope;
+    const fx = Math.sin(yaw),
+      fz = -Math.cos(yaw);
     centreX = x;
     centreZ = z;
     let count = 0;
     for (const pose of positions) {
-      if ((x - pose.elements[12]) ** 2 + (z - pose.elements[14]) ** 2 > 85 ** 2) continue;
+      const dx = pose.elements[12] - x,
+        dz = pose.elements[14] - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > 85 ** 2 || (d2 > 42 ** 2 && dx * fx + dz * fz < slope * Math.sqrt(d2) - 5)) continue;
       frame.setMatrixAt(count, pose);
       bulb.setMatrixAt(count++, pose);
     }
     frame.count = bulb.count = count;
-    frame.instanceMatrix.needsUpdate = bulb.instanceMatrix.needsUpdate = true;
+    if (count) {
+      upload(frame.instanceMatrix, count);
+      upload(bulb.instanceMatrix, count);
+    }
   };
 }
 

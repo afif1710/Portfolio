@@ -1,4 +1,5 @@
 import { detailLevel, upload, samplePigmentAtlas, viewSlope } from './foliage';
+import { surfaceGLSL } from './waves';
 const ASSETS = '/garden/botany/';
 const TAU = Math.PI * 2;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
@@ -1191,8 +1192,7 @@ function swaying(material, clock, mode, hull) {
       ${
         mode === 'water'
           ? `
-        float swash=.014*sin(root.x*1.2-root.y*.7+plantTime*1.8)
-                    +.009*sin(-root.y*3.-plantTime*2.1);
+        float swash=${surfaceGLSL('root', 'plantTime')};
         // The bow pushes pads down under the hull and they resurface
         // behind the stern. Keep the displacement in metres across sizes.
         vec2 relative=root-hull.xy;
@@ -1304,7 +1304,13 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     borders.setMatrixAt(i, matrix);
     borders.setColorAt(i, tint);
   }
-  function paint(bins, x, z, yaw, slope = 0) {
+  function paint(bins, x, z, yaw, slope = 0, camera) {
+    // Skip clumps below the lower screen edge, especially when the
+    // rider is looking straight ahead over a low border. Include the
+    // camera movement until the next batch, and the full wind envelope.
+    const down = camera ? (camera.fov * Math.PI) / 360 - camera.rotation.x + 0.16 : Math.PI / 2;
+    const sight = down > 0 && down < Math.PI / 2 ? Math.tan(down) : Infinity;
+    const eye = (camera?.position.y ?? 0) - 0.24;
     for (const mesh of batches) mesh.count = 0;
     const forwardX = Math.sin(yaw),
       forwardZ = -Math.cos(yaw);
@@ -1326,9 +1332,11 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
             const dx = plant.x - x,
               dz = plant.z - z,
               d2 = dx * dx + dz * dz;
+            const spec = species[plant.id];
             const d = Math.sqrt(d2);
-            const pad = 0.5 + species[plant.id].radius * Math.max(plant.sy, 1.18);
+            const pad = 0.53 + spec.radius * Math.max(plant.sy, 1.18);
             if (dx * forwardX + dz * forwardZ < d * slope - pad) continue;
+            if (d < 6 && plant.y + spec.h * plant.sy + (d + pad) * sight < eye) continue;
             write(plant, d);
           }
         }
@@ -1420,7 +1428,7 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
     z = pz;
     yaw = angle;
     lastSlope = slope;
-    batches?.paint(bins, x, z, yaw, slope);
+    batches?.paint(bins, x, z, yaw, slope, camera);
   }
   // Keep the real stem and cultivar for pollinators. Only take the tallest
   // bloom in each small patch so insects can land clear of neighbouring petals.

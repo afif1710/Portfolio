@@ -102,7 +102,7 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
     target = new T.Vector3(),
     view = new T.Vector3();
   const p = pose.position;
-  const birdFar = compact ? 30 : 38,
+  const birdFar = compact ? 33 : 41,
     bugFar = compact ? 10 : 14,
     glowFar = compact ? 16 : 21;
   let lastTime = 0,

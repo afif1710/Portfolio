@@ -158,12 +158,13 @@ function World({ game }) {
         Math.sqrt((w.compact ? 930000 : 1650000) / Math.max(1, w.width * w.height)),
       );
       w.travelScale = null;
+      w.frames = w.elapsed = w.fastWindows = 0;
       game.resolution = w.dpr;
       setDpr(game.resolution);
     }
     const { s, input } = game,
       // Long rendering stalls mustn't throw the boat through a turn.
-      dt = Math.min(s.mode === 'boat' ? 1 / 24 : 0.105, delta),
+      dt = Math.min(s.mode === 'boat' ? 1 / 15 : 0.083, delta),
       portrait = camera.aspect < 0.83;
     if (game.active) {
       const substeps = Math.ceil(dt / 0.022) || 1;
@@ -226,11 +227,11 @@ function World({ game }) {
     w.trees.update(s.time, s, camera);
     w.flowers.update(s.time, s, camera);
     w.meadow.update(s.time, camera);
-    w.craft.update(s.time, s);
+    w.craft.update(s.time, s, camera);
     w.structures.update(s);
-    w.updateLights(s);
+    w.updateLights(s, camera);
     w.lighting.update(game.night, game.reduced, Math.min(delta, 0.1));
-    w.grounds.update(s.time, s, w.dim, camera);
+    w.grounds.update(s.time, s, w.dim, camera, w.craft.impacts);
     w.ducks.update(s.time, s, game.reduced);
     w.wildlife.update(s.time, camera, w.grounds.dusk.value, game.reduced);
     // Take ownership of the frame so the GPU never renders incomplete geometry.
@@ -268,21 +269,24 @@ function World({ game }) {
       setDpr(game.resolution);
       w.frames = w.elapsed = 0;
     }
-    if (w.framesTotal < 7 || delta > 0.5 || (!game.active && !game.intro)) return;
+    if (w.framesTotal < 7 || delta > 0.25 || (!game.active && !game.intro)) return;
     w.elapsed += delta;
     w.frames++;
-    if (w.elapsed > 1.65) {
+    if (w.elapsed > 1.15) {
       const fps = w.frames / w.elapsed;
       // Buffer reallocations can interrupt a turn. Recover resolution at rest.
       const travelling = Math.abs(s.speed) > 0.1 || Math.abs(s.steer) > 0.05 || s.dragging;
       // React quickly to a heavy scene but wait for sustained headroom
       // before reallocating larger buffers. Don't change the planting radii.
       w.fastWindows = fps > 57 ? (w.fastWindows || 0) + 1 : 0;
-      if (fps < 49 && state.viewport.dpr > w.dpr * 0.73) {
+      // Let a small or integrated GPU spend more of its frame on motion
+      // when necessary, while keeping the map, controls and reading view sharp.
+      const floor = w.dpr * (w.compact ? 0.7 : 0.66);
+      if (fps < 49 && state.viewport.dpr > floor + 0.01) {
         w.dim = true;
-        game.resolution = Math.max(w.dpr * 0.72, state.viewport.dpr * clamp(Math.sqrt(fps / 56), 0.8, 0.93));
+        game.resolution = Math.max(floor, state.viewport.dpr * clamp(Math.sqrt(fps / 55), 0.77, 0.93));
         setDpr(game.resolution);
-      } else if (!travelling && w.fastWindows >= 2 && state.viewport.dpr < w.dpr) {
+      } else if (!travelling && w.fastWindows >= 4 && state.viewport.dpr < w.dpr) {
         game.resolution = Math.min(w.dpr, state.viewport.dpr * 1.08);
         w.fastWindows = 0;
         if (game.resolution === w.dpr) w.dim = w.compact;

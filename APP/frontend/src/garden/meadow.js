@@ -38,6 +38,20 @@ function tuft(compact) {
     normals = [],
     colors = [],
     indices = [];
+  // Give the longer, arching blades a bent midrib. A single triangle
+  // is sufficient for the thin, upright blades mixed in between them.
+  const fine = [
+    [0, -1],
+    [0, 1],
+    [1, 0],
+  ];
+  const curved = [
+    [0, -1],
+    [0, 1],
+    [0.57, -0.64],
+    [0.57, 0.64],
+    [1, 0],
+  ];
   for (let i = 0; i < (compact ? 7 : 10); i++) {
     const angle = i * 2.4,
       c = Math.cos(angle),
@@ -47,20 +61,16 @@ function tuft(compact) {
     const bend = 0.048 + 0.032 * (i % 4),
       offset = 0.015 * i;
     const a = positions.length / 3;
-    for (const [t, k] of [
-      [0, -1],
-      [0, 1],
-      [0.57, -0.64],
-      [0.57, 0.64],
-      [1, 0],
-    ]) {
+    const bent = h > 0.138 && bend > 0.05;
+    for (const [t, k] of bent ? curved : fine) {
       const r = offset + bend * t * t;
       positions.push(c * r - s * width * k, h * t, s * r + c * width * k);
       normals.push(c * 0.28, 0.96, s * 0.28);
       const illumination = (0.13 + 1.06 * t) * (1.01 + k * 0.18 + 0.19 * Math.sin(i * 33));
       colors.push((0.12 + 0.12 * t) * illumination, (0.26 + 0.113 * t) * illumination, 0.067 * illumination);
     }
-    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2, a + 2, a + 3, a + 4);
+    indices.push(a, a + 1, a + 2);
+    if (bent) indices.push(a + 1, a + 3, a + 2, a + 2, a + 3, a + 4);
   }
   const shape = new T.BufferGeometry();
   shape.setAttribute('position', new T.Float32BufferAttribute(positions, 3));

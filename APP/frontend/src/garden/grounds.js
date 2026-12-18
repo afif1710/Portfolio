@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { clamp, height, layout, shoreDistance } from './layout';
-import { viewSlope } from './foliage';
+import { rippleSlopes, waterShader } from './pond';
+import { viewSlope, upload } from './foliage';
 
 export const surfaceFiles = [
   'daylight',
@@ -25,7 +26,7 @@ export function surfaceMaterials(images) {
     const tex = images[i];
     tex.colorSpace = name.endsWith('-n') ? T.NoColorSpace : T.SRGBColorSpace;
     if (name !== 'daylight') tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    tex.anisotropy = 4;
+    tex.anisotropy = ['path', 'gravel', 'oak'].includes(name) ? 4 : 2;
     tex.needsUpdate = true;
     maps[name] = tex;
   });
@@ -56,22 +57,26 @@ export function surfaceMaterials(images) {
         '#include <map_fragment>',
         `
       vec2 p=worldPoint.xz;
-      vec3 blade=texture2D(map,p/2.6).rgb;
-      vec3 variation=texture2D(map,(p.yx+8.)/17.).rgb;
-      vec3 bump=texture2D(blades,p/2.6).rgb-.5;
-      float sweep=sin(p.x*.34+p.y*.27+variation.r*4.)*sin(p.x*.22-p.y*.13);
-      float wear=clamp(.79+variation.g*1.22+.18*sweep+dot(bump.xy,vec2(-.54,.47)),.50,1.48);
-      vec3 field=blade*mix(vec3(.215,.59,.49),vec3(.49,.83,.59),clamp(.37+variation.g*1.8+sweep*.33,0.,1.))*wear;
-      // Accumulated shade and root density break up the lawn under beds.
-      vec3 soil=texture2D(earth,p*.57+variation.rg*.042).rgb;
-      float roots=1.-smoothstep(.23,.68,vColor.g+.19*(blade.r-.18));
-      field=mix(field,soil*vec3(1.42,1.28,.98),roots*.82);
-      if(worldPoint.y<1.){
-        vec3 bank=texture2D(shoreRock,p/2.7).rgb*(.45+variation.g);
-        field=mix(bank,field,smoothstep(.13,.83,worldPoint.y+.28*blade.r));
-        field=mix(vec3(.012,.045,.033),field,smoothstep(-1.55,.14,worldPoint.y));
+      if (worldPoint.y < -1.55) {
+        diffuseColor.rgb=vec3(.012,.045,.033);
+      } else {
+        vec3 blade=texture2D(map,p/2.6).rgb;
+        vec3 variation=texture2D(map,(p.yx+8.)/17.).rgb;
+        vec3 bump=texture2D(blades,p/2.6).rgb-.5;
+        float sweep=sin(p.x*.34+p.y*.27+variation.r*4.)*sin(p.x*.22-p.y*.13);
+        float wear=clamp(.79+variation.g*1.22+.18*sweep+dot(bump.xy,vec2(-.54,.47)),.50,1.48);
+        vec3 field=blade*mix(vec3(.215,.59,.49),vec3(.49,.83,.59),clamp(.37+variation.g*1.8+sweep*.33,0.,1.))*wear;
+        // Accumulated shade and root density break up the lawn under beds.
+        vec3 soil=texture2D(earth,p*.57+variation.rg*.042).rgb;
+        float roots=1.-smoothstep(.23,.68,vColor.g+.19*(blade.r-.18));
+        field=mix(field,soil*vec3(1.42,1.28,.98),roots*.82);
+        if(worldPoint.y<1.){
+          vec3 bank=texture2D(shoreRock,p/2.7).rgb*(.45+variation.g);
+          field=mix(bank,field,smoothstep(.13,.83,worldPoint.y+.28*blade.r));
+          field=mix(vec3(.012,.045,.033),field,smoothstep(-1.55,.14,worldPoint.y));
+        }
+        diffuseColor.rgb=field;
       }
-      diffuseColor.rgb=field;
     `,
       );
   };
@@ -216,7 +221,7 @@ function visibleGround(field) {
   const geo = field.geometry,
     position = geo.attributes.position;
   const { widthSegments: cols, heightSegments: rows } = geo.parameters;
-  const blockSize = 12,
+  const blockSize = 8,
     blocks = [];
   const index = geo.index;
   const packed = new index.array.constructor(index.count);
@@ -230,16 +235,35 @@ function visibleGround(field) {
       const z0 = position.getZ(j * (cols + 1)),
         z1 = position.getZ(endZ * (cols + 1));
       const first = offset;
-      for (let z = j; z < endZ; z++) {
-        const start = 6 * (z * cols + i),
-          count = 6 * (endX - i);
-        packed.set(index.array.subarray(start, start + count), offset);
-        offset += count;
-      }
+      // The deep pond has a flat bed. Keep the shore grid intact, but
+      // collapse fully submerged, level patches to two triangles.
+      const stride = cols + 1;
+      let flat = true;
+      for (let row = j; flat && row <= endZ; row++)
+        for (let col = i; col <= endX; col++) {
+          if (position.getY(row * stride + col) > -3.09) {
+            flat = false;
+            break;
+          }
+        }
+      if (flat) {
+        const a = j * stride + i,
+          b = endZ * stride + i;
+        const c = j * stride + endX,
+          d = endZ * stride + endX;
+        packed.set([a, b, c, b, d, c], offset);
+        offset += 6;
+      } else
+        for (let z = j; z < endZ; z++) {
+          const start = 6 * (z * cols + i),
+            count = 6 * (endX - i);
+          packed.set(index.array.subarray(start, start + count), offset);
+          offset += count;
+        }
       blocks.push({
         x: (x0 + x1) / 2,
         z: (z0 + z1) / 2,
-        margin: Math.hypot(x1 - x0, z1 - z0) + 5,
+        margin: Math.hypot(x1 - x0, z1 - z0) * 0.5 + 4,
         indices: packed.subarray(first, offset),
       });
     }
@@ -262,11 +286,14 @@ function visibleGround(field) {
     slope = next;
     const nx = Math.sin(yaw),
       nz = -Math.cos(yaw);
+    const sine = Math.sqrt(Math.max(0, 1 - slope * slope));
     let count = 0;
     for (const block of blocks) {
       const dx = block.x - x,
         dz = block.z - z;
-      if (dx * nx + dz * nz < slope * Math.sqrt(dx * dx + dz * dz) - block.margin) continue;
+      const forward = dx * nx + dz * nz;
+      const lateral = Math.abs(dx * nz - dz * nx);
+      if (forward * sine + block.margin < slope * lateral) continue;
       index.array.set(block.indices, count);
       count += block.indices.length;
     }
@@ -289,7 +316,7 @@ function shoreStones(scene, material) {
     pos.setXYZ(i, x * scale, y * scale, z * scale);
   }
   rock.computeVertexNormals();
-  const stones = new T.InstancedMesh(rock, material, 1450),
+  const locations = [],
     pose = new T.Object3D();
   const hue = new T.Color();
   let seed = 520;
@@ -297,7 +324,7 @@ function shoreStones(scene, material) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  stones.count = 0;
+  const limit = 1450;
   for (const p of layout.shoreline) {
     if (rand() < 0.42) continue;
     for (let i = 0; i < 14; i++) {
@@ -310,142 +337,71 @@ function shoreStones(scene, material) {
         layout.docks.some((d) => Math.hypot(x - d.shoreX, z - d.shoreZ) < 2)
       )
         continue;
-      if (stones.count === stones.instanceMatrix.count) break;
+      if (locations.length >= limit) break;
       const r = (0.09 + Math.pow(rand(), 2) * 0.51) * (1 - Math.abs(dx * dz));
       pose.position.set(x, height(x, z) - r * 0.095, z);
       pose.rotation.set(rand() * 0.65, rand() * 6, rand() * 0.35);
       pose.scale.set(r * (1 + rand()), r * 0.67, r);
       pose.updateMatrix();
-      stones.setMatrixAt(stones.count, pose.matrix);
-      stones.setColorAt(stones.count++, hue.setScalar(0.53 + rand() * 0.67));
+      locations.push({ x, z, transform: pose.matrix.clone(), light: 0.53 + rand() * 0.67 });
     }
   }
-  stones.layers.enable(1);
-  stones.castShadow = true;
-  stones.receiveShadow = true;
-  scene.add(stones);
-}
-
-// Tileable slopes of short wind-driven waves. Integer frequencies make
-// the four edges match, even in the small mip levels near the horizon.
-function rippleSlopes() {
-  const size = 192,
-    pixels = new Uint8Array(size * size * 2);
-  const field = new Float32Array(pixels.length);
-  for (let i = 0; i < 32; i++) {
-    const a = 0.72 + 1.12 * Math.sin(i * 13.9);
-    const frequency = 3 + Math.floor(31 * (i / 32) ** 1.8);
-    const dx = Math.round(Math.cos(a) * frequency),
-      dz = Math.round(Math.sin(a) * frequency);
-    const amplitude = 1 / Math.sqrt(1 + frequency * 0.42);
-    const wave = Float32Array.from(
-      { length: size },
-      (_, k) => amplitude * Math.cos((Math.PI * 2 * k) / size + i * 5.123),
-    );
-    for (let j = 0; j < size; j++) {
-      for (let k = 0; k < size; k++) {
-        const offset = (j * size + k) * 2;
-        const h = wave[(dx * k + dz * j + size * 96) % size];
-        field[offset] += h * Math.cos(a);
-        field[offset + 1] += h * Math.sin(a);
-      }
-    }
+  const near = new T.InstancedMesh(rock, material, locations.length);
+  const far = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), material, locations.length);
+  near.castShadow = near.receiveShadow = true;
+  for (const mesh of [near, far]) {
+    mesh.layers.enable(1);
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    mesh.setColorAt(0, hue);
+    mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+    scene.add(mesh);
   }
-  for (let i = 0; i < field.length; i++) pixels[i] = clamp(128 + field[i] * 26, 0, 255);
-  const texture = new T.DataTexture(pixels, size, size, T.RGFormat);
-  texture.wrapS = texture.wrapT = T.RepeatWrapping;
-  texture.generateMipmaps = true;
-  texture.minFilter = T.LinearMipmapLinearFilter;
-  texture.magFilter = T.LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
+  let lastX = Infinity,
+    lastZ = Infinity,
+    lastYaw = Infinity,
+    lastSlope = Infinity;
+  return (camera) => {
+    const { x, z } = camera.position,
+      yaw = -camera.rotation.y,
+      slope = viewSlope(camera);
+    if (
+      (lastX - x) ** 2 + (lastZ - z) ** 2 < 4 &&
+      Math.abs(yaw - lastYaw) < 0.13 &&
+      Math.abs(lastSlope - slope) < 0.06
+    )
+      return;
+    lastX = x;
+    lastZ = z;
+    lastYaw = yaw;
+    lastSlope = slope;
+    near.count = far.count = 0;
+    const fx = Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    for (const p of locations) {
+      const dx = p.x - x,
+        dz = p.z - z,
+        d2 = dx * dx + dz * dz;
+      // Keep all possible shadow casters around the visitor. Outside this
+      // band the stones need only a distant silhouette facing the camera.
+      if (d2 > 142 * 142 || (d2 > 41 * 41 && dx * fx + dz * fz < Math.sqrt(d2) * slope - 4)) continue;
+      const mesh = d2 < 41 * 41 ? near : far;
+      mesh.setMatrixAt(mesh.count, p.transform);
+      mesh.setColorAt(mesh.count++, hue.setScalar(p.light));
+    }
+    for (const mesh of [near, far]) {
+      mesh.visible = mesh.count > 0;
+      if (!mesh.visible) continue;
+      upload(mesh.instanceMatrix, mesh.count);
+      upload(mesh.instanceColor, mesh.count);
+    }
+  };
 }
 
-const waterShader = {
-  uniforms: {
-    color: { value: null },
-    textureMatrix: { value: null },
-    tDiffuse: { value: null },
-    clock: { value: 0 },
-    boat: { value: new T.Vector4() },
-    waveMap: { value: null },
-    reflection: { value: 1 },
-    dusk: { value: 0 },
-    moon: { value: new T.Vector3(0.098, 0.29, -1).normalize() },
-    lampMap: { value: null },
-  },
-  vertexShader: `
-    uniform mat4 textureMatrix;
-    uniform float clock;
-    varying vec3 world;
-    varying vec4 mirror;
-    varying float deep;
-    attribute float depthBelow;
-    void main(){
-      deep=depthBelow;
-      vec3 p=position;
-      p.z+=.014*sin(p.x*1.2+p.y*.7+clock*1.8)+.009*sin(p.y*3.-clock*2.1);
-      world=(modelMatrix*vec4(p,1.)).xyz;
-      mirror=textureMatrix*vec4(p,1.);
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-    }`,
-  fragmentShader: `
-    uniform sampler2D tDiffuse,waveMap;
-    uniform float clock,reflection,dusk;
-    uniform vec3 moon;
-    uniform sampler2D lampMap;
-    uniform vec4 boat;
-    varying vec3 world;
-    varying vec4 mirror;
-    varying float deep;
-    void main(){
-      vec2 p=world.xz;
-      vec3 v=normalize(cameraPosition-world);
-      float ripples=.63+.26*sin(p.x*.34+p.y*.4-clock*.56)+.11*sin(p.y*.91-clock*.68);
-      vec2 wave=texture2D(waveMap,p*.098+vec2(-.032,.012)*clock).rg-.5;
-      wave+=.55*(texture2D(waveMap,p.yx*.213-vec2(.019,.033)*clock).gr-.5);
-      wave*=ripples;
-      vec2 f=vec2(sin(boat.z),-cos(boat.z));
-      vec2 local=vec2(dot(p-boat.xy,vec2(-f.y,f.x)),dot(p-boat.xy,f));
-      float rear=-local.y*sign(boat.w);
-      float edge=abs(local.x)-.62-max(0.,rear)*.34;
-      float wake=exp(-abs(edge)*2.6)*smoothstep(-.9,1.,rear)*(1.-smoothstep(2.,9.,rear))*clamp(abs(boat.w)*.6,0.,1.);
-      wave+=wake*vec2(.47,.36)*cos(edge*12.-clock*3.);
-      vec3 n=normalize(vec3(wave.x*.215,1.,wave.y*.232));
-      float fresnel=pow(1.-clamp(dot(v,n),0.,1.),4.);
-      float distanceToEye=length(cameraPosition-world);
-      vec2 uv=mirror.xy/max(.001,mirror.w)+wave*vec2(.024,.054)/(1.+.012*distanceToEye);
-      vec3 image=texture2D(tDiffuse,clamp(uv,.002,.998)).rgb;
-      image=mix(mix(vec3(.22,.35,.39),vec3(.026,.061,.125),dusk),image,reflection);
-      float shine=max(dot(reflect(-normalize(vec3(-.77,1.,-.54)),n),v),0.);
-      float spec=pow(shine,1300.)*4.+pow(shine,80.)*.18;
-      // Absorption increases over deeper water. Keep a clear window into
-      // the shallows, including the shoals passing below the gunwales.
-      vec3 depthTint=mix(vec3(.083,.152,.086),vec3(.009,.065,.061),deep);
-      depthTint*=mix(vec3(1.),vec3(.074,.145,.3),dusk);
-      vec3 water=mix(depthTint,image*vec3(.79,.88,.90),.13+.83*fresnel);
-      float hull=length(vec2(local.x,local.y*.36));
-      water*=.57+.43*smoothstep(.54,1.37,hull);
-      water+=vec3(1.,.88,.68)*spec*(1.-dusk)+mix(vec3(.68,.82,.79),vec3(.16,.29,.46),dusk)*wake*.105;
-      if(dusk>0.){
-        float gleam=max(dot(reflect(-moon,n),v),0.);
-        float lamp=texture2D(lampMap,.5+p/vec2(768.,576.)).r;
-        // Long broken streak from small facets tilted toward the moon.
-        float axis=dot(normalize(-v.xz+wave*.24),normalize(moon.xz));
-        float trail=pow(max(axis,0.),390.)*smoothstep(.028,.165,wave.y)*fresnel;
-        float deck=1.-smoothstep(.45,2.9,length(local-vec2(.126,1.61)));
-        water+=dusk*(vec3(.59,.78,1.)*(pow(gleam,860.)*1.65+.18*pow(gleam,65.)+.49*trail)
-                    +vec3(.12,.052,.009)*(lamp+.48*deck)*(.7+wave.x));
-      }
-      gl_FragColor=vec4(water,mix(.20+.31*deep,.985,fresnel));
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`,
-};
 export function makeGrounds(scene, mat, gl) {
   const field = ground(scene, mat);
   const cull = visibleGround(field);
-  shoreStones(scene, mat.rock);
+  const updateStones = shoreStones(scene, mat.rock);
   const sky = mat.maps.daylight;
   sky.mapping = T.EquirectangularReflectionMapping;
   scene.background = sky;
@@ -454,7 +410,7 @@ export function makeGrounds(scene, mat, gl) {
   scene.backgroundIntensity = 1.13;
   scene.backgroundRotation.y = 2.12;
   scene.environmentRotation.y = 2.12;
-  scene.fog = new T.FogExp2(0xb4cfd6, 0.00362);
+  scene.fog = new T.FogExp2(0x9cbfba, 0.0031);
   const ambience = new T.HemisphereLight(0xeaf6ff, 0xb9b591, 1.58);
   const sun = new T.DirectionalLight(0xffecd0, 3.32);
   sun.castShadow = true;
@@ -497,12 +453,32 @@ export function makeGrounds(scene, mat, gl) {
   const drawReflection = water.onBeforeRender.bind(water);
   const supported = !!gl.extensions.has('EXT_color_buffer_float');
   uniforms.reflection.value = supported ? 1 : 0;
+  // Render a small guard band beyond the viewport so ripples and head
+  // turns can sample the reflected bank right up to the edges.
+  const mirrorView = new T.PerspectiveCamera();
+  let lastX = Infinity,
+    lastZ = Infinity,
+    lastY = Infinity,
+    lastAspect = 0,
+    lastFov = 0;
   let now = 0,
     interval = 0.08,
     moveCamera = false;
-  water.onBeforeRender = (...args) => {
+  water.onBeforeRender = (renderer, world, camera) => {
     if (!supported || (!moveCamera && now - lastReflection < interval)) return;
-    drawReflection(...args);
+    mirrorView.matrixWorld.copy(camera.matrixWorld);
+    mirrorView.far = camera.far;
+    mirrorView.projectionMatrix.copy(camera.projectionMatrix);
+    mirrorView.projectionMatrix.elements[0] *= 0.85;
+    mirrorView.projectionMatrix.elements[5] *= 0.87;
+    drawReflection(renderer, world, mirrorView);
+    previousLook = camera.rotation.y;
+    previousPitch = camera.rotation.x;
+    lastX = camera.position.x;
+    lastY = camera.position.y;
+    lastZ = camera.position.z;
+    lastAspect = camera.aspect;
+    lastFov = camera.fov;
     lastReflection = now;
     moveCamera = false;
   };
@@ -534,14 +510,23 @@ export function makeGrounds(scene, mat, gl) {
         gl.setRenderTarget(target);
       }
     },
-    update(time, s, economy, camera) {
+    update(time, s, economy, camera, impacts) {
       cull(camera);
+      updateStones(camera);
       const bank = shoreDistance(s.x, s.z);
       now = time;
       // Reproject the last planar reflection between updates. The surface
       // normals and wake still animate every frame. Refresh for quick turns.
-      interval = bank < 12 ? (economy ? 0.045 : 0) : (economy ? 0.24 : 0.11) * clamp(1 + bank / 30, 1, 5);
+      const travel = Math.abs(s.speed) > 0.05;
+      const close = bank < 12;
+      const underway = economy ? 0.093 : 0.052;
+      const distant = (economy ? 0.24 : 0.13) * clamp(1 + bank / 30, 1, 4);
+      interval = close ? (travel ? underway : 0.135) : distant;
       uniforms.clock.value = time;
+      if (impacts) {
+        uniforms.port.value.copy(impacts[0]);
+        uniforms.starboard.value.copy(impacts[1]);
+      }
       uniforms.boat.value.set(s.boat.x, s.boat.z, s.boat.yaw, s.mode === 'boat' ? s.speed : 0);
       const { x, z, yaw } = s.boat;
       bow.value.set(
@@ -550,14 +535,16 @@ export function makeGrounds(scene, mat, gl) {
         z - 1.61 * Math.cos(yaw) + 0.126 * Math.sin(yaw),
       );
       water.visible = bank < 145;
+      const turn = Math.abs(camera.rotation.y - previousLook) + Math.abs(camera.rotation.x - previousPitch);
+      const viewMotion = (camera.position.x - lastX) ** 2 + (camera.position.z - lastZ) ** 2;
       if (
-        Math.abs(camera.rotation.y - previousLook) + Math.abs(camera.rotation.x - previousPitch) >
-        (bank < 12 ? 0.05 : 0.16)
-      ) {
+        turn > Math.min(camera.aspect, 1) * 0.073 ||
+        camera.aspect !== lastAspect ||
+        camera.fov !== lastFov ||
+        viewMotion > (close ? 0.096 : 4) ||
+        Math.abs(camera.position.y - lastY) > 0.09
+      )
         moveCamera = true;
-        previousLook = camera.rotation.y;
-        previousPitch = camera.rotation.x;
-      }
       // Only props use the local shadow map. Use a stable projection until
       // the visitor moves out of its central region.
       const dx = Math.round(s.x / 4) * 4,

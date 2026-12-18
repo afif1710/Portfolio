@@ -76,5 +76,13 @@ test.each([0.45, 1, 1.77, 2.4])(
     const camera = new T.PerspectiveCamera(65, aspect, 0.035, 610);
     const edge = Math.atan(Math.tan((65 * Math.PI) / 360) * aspect);
     expect(viewSlope(camera)).toBeLessThan(Math.cos(edge + 0.16));
+    for (const pitch of [-1.04, -0.48, 0.32, 0.86]) {
+      camera.rotation.set(pitch, 0, 0, 'YXZ');
+      camera.updateMatrixWorld();
+      for (const y of [-1, 1]) {
+        const corner = new T.Vector3(1, y, 0).unproject(camera);
+        expect(viewSlope(camera)).toBeLessThanOrEqual(-corner.z / Math.hypot(corner.x, corner.z));
+      }
+    }
   },
 );

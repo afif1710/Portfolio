@@ -58,17 +58,17 @@ export function woodedHills(scene, grove, ground, dusk) {
           const q = base + k * cols + i;
           indices.push(q - cols - 1, q - cols, q, q - cols - 1, q, q - 1);
         }
-        if (k < 6 || (k < 8 && random() > 0.33)) continue;
+        if (k < 4 || (k < 8 && random() > 0.4 + 0.27 * Math.sin(a * 17 + t * 6))) continue;
         // Cluster evergreens along the crest and down the sun-facing slopes.
         for (let j = 0; j < (k === 8 ? 3 : 1); j++) {
           const fir = random() > 0.36;
           const tile = (fir ? 18 : 4) + Math.floor(random() * 2);
-          const height = 9 + 16 * random(),
+          const height = 8 + 14 * random(),
             width = height * 0.73;
           const px = point.x + z * (j - 1) * 3,
             pz = point.z - x * (j - 1) * 3;
           const origin = trees.length / 3;
-          light.setRGB(0.41, 0.61, 0.54).multiplyScalar(0.6 + random() * 0.43);
+          light.setRGB(0.62, 1.04, 0.68).multiplyScalar(0.65 + random() * 0.65);
           for (let v = 0; v < 2; v++)
             for (let u = 0; u < 2; u++) {
               const w = (u - 0.5) * width * 2;
@@ -99,10 +99,13 @@ export function woodedHills(scene, grove, ground, dusk) {
   // stronger aerial perspective at the feet of the hills.
   const haze = `
     float dist=length(cameraPosition-world);
-    float air=1.-exp(-.00109*max(0.,dist-125.));
-    vec3 fog=mix(vec3(.215,.332,.391),vec3(.415,.551,.71),smoothstep(300.,1160.,dist));
-    float mist=.33*(1.-smoothstep(0.,145.,world.y));
-    gl_FragColor=vec4(mix(rgb,fog,clamp(air+mist,0.,.96)),1.);
+    // Several hundred metres of green woodland lie between the pond
+    // and these ridges. Preserve the shadows even at the far skyline.
+    float range=smoothstep(320.,1260.,dist);
+    float air=.10+.31*range;
+    float mist=.12*(1.-smoothstep(4.,115.,world.y));
+    vec3 fog=mix(vec3(.102,.193,.161),vec3(.193,.321,.332),range);
+    gl_FragColor=vec4(mix(rgb,fog,air+mist),1.);
     gl_FragColor.rgb*=mix(vec3(1.),vec3(.044,.089,.179),dusk);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -132,14 +135,16 @@ export function woodedHills(scene, grove, ground, dusk) {
               ? `
             vec4 leaves=texture2D(tex,coord);
             if(leaves.a<.27)discard;
-            vec3 rgb=leaves.rgb*tint*(.79/max(.27,leaves.a));
+            vec3 rgb=leaves.rgb*tint*(.95/max(.27,leaves.a));
           `
               : `
-            vec2 point=(world.xz+world.y*vec2(.5,.81));
-            float wood=texture2D(tex,point*.016).g*3.4+texture2D(tex,point*.004).r;
+            vec2 point=vec2(world.x*.86-world.z*.5,world.y*1.25+world.z*.42+world.x*.24);
+            float wood=texture2D(tex,point*.021).g;
+            float glade=texture2D(tex,point*.0034).r;
             vec3 slope=normalize(cross(dFdx(world),dFdy(world)));
             float sun=max(0.,dot(slope,normalize(vec3(-.77,1.,-.54))));
-            vec3 rgb=vec3(.083,.15,.119)*tint*(.43+wood)*(.36+.91*sun);
+            vec3 ground=mix(vec3(.033,.10,.040),vec3(.107,.207,.058),smoothstep(.10,.35,glade));
+            vec3 rgb=ground*(.61+.36*tint)*(.52+wood*2.2)*(.67+.5*sun);
           `
           }
           ${haze}

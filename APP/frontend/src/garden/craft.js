@@ -1,3 +1,6 @@
+import { viewSlope } from './foliage';
+import { bladeRipple, surfaceHeight } from './waves';
+
 // All dimensions are metres. Forward is local -Z, and the hubs rotate around X.
 const TAU = Math.PI * 2;
 const tan = '#e4c497';
@@ -501,7 +504,7 @@ function makeOar(T, batch, boat, side) {
   oar.rod('metal', brass, shaft(-0.086), shaft(-0.067), 0.037, 0.037, 18);
   oar.oval('wood', cream, shaft(1.398), [0.329, 0.089, 0.018]);
   oar.oval('paint', jade, shaft(1.571), [0.162, 0.08, 0.015]);
-  return { joint, shaft: oar.finish(), side, stowed: 1 };
+  return { joint, shaft: oar.finish(), side, stowed: 1, impact: new T.Vector4(0, 0, -10, 0) };
 }
 
 // Fold the inboard blade along its gunwale while the boat clears a pier.
@@ -948,7 +951,11 @@ function buildShoals(T, root, layout) {
     return m;
   });
   const dummy = new T.Object3D();
-  function animate(time, state, dt) {
+  function animate(time, state, dt, camera) {
+    const yaw = camera ? -camera.rotation.y : state.yaw;
+    const fx = Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    const edge = camera ? viewSlope(camera) : -1;
     clock.value = time;
     for (const m of meshes) m.count = 0;
     for (const school of schools) {
@@ -966,7 +973,15 @@ function buildShoals(T, root, layout) {
         fish.avoidZ += ((dz / dist) * alarm - fish.avoidZ) * rate;
         const px = x + fish.avoidX,
           pz = z + fish.avoidZ;
-        if (layout.shoreDistance(px, pz) > -1.8) continue;
+        // Keep swim and avoidance clocks running for the whole shoal.
+        // Only submit fish inside or just outside the camera's cone.
+        const rx = px - state.x,
+          rz = pz - state.z;
+        if (
+          rx * fx + rz * fz < Math.sqrt(rx * rx + rz * rz) * edge - 0.8 ||
+          layout.shoreDistance(px, pz) > -1.8
+        )
+          continue;
         const m = meshes[fish.kind];
         if (m.count >= m.instanceMatrix.count) continue;
         dummy.position.set(px, -fish.depth + 0.025 * Math.sin(a * 3 + fish.phase), pz);
@@ -1000,6 +1015,8 @@ export function createCraft(THREE, scene, layout) {
     object.castShadow = false;
   });
   const fish = buildShoals(THREE, root, layout);
+  const blade = new THREE.Vector3();
+  const impacts = oars.map((oar) => oar.impact);
   let previous = null,
     wheelAngle = 0,
     pedalAngle = 0,
@@ -1015,7 +1032,7 @@ export function createCraft(THREE, scene, layout) {
       distant.quaternion.copy(model.quaternion);
     }
   }
-  function update(time, state) {
+  function update(time, state, camera) {
     const elapsed = previous === null ? 0 : Math.max(0, time - previous);
     const dt = Math.min(0.12, elapsed);
     previous = time;
@@ -1053,7 +1070,7 @@ export function createCraft(THREE, scene, layout) {
     if (input) gear += (Math.sign(input) - gear) * response;
     activity += (Math.abs(input) - activity) * response;
     // Only a moored boat rocks independently of the visitor's viewpoint.
-    boat.position.set(mooring.x, afloat ? 0 : 0.008 * Math.sin(time * 1.5), mooring.z);
+    boat.position.set(mooring.x, afloat ? 0 : surfaceHeight(mooring.x, mooring.z, time) * 0.55, mooring.z);
     boat.rotation.set(
       afloat ? 0 : 0.005 * Math.cos(time * 1.26),
       -mooring.yaw,
@@ -1074,8 +1091,23 @@ export function createCraft(THREE, scene, layout) {
       const dip = 0.104 - oar.stowed * 0.086 + working * (0.094 + 0.175 * Math.sin(phase));
       oar.joint.rotation.set(0, -s * (gather * (1 - working) + swing), -s * dip, 'YXZ');
       oar.shaft.rotation.x = s * (1 - Math.max(0, Math.sin(phase)) * working) * 1.19;
+      if (afloat && !park) {
+        blade
+          .set(1.53 * s, 0, 0)
+          .applyQuaternion(oar.joint.quaternion)
+          .add(oar.joint.position);
+        blade.applyQuaternion(boat.quaternion).add(boat.position);
+        bladeRipple(
+          oar.impact,
+          blade.x,
+          blade.y - surfaceHeight(blade.x, blade.z, time),
+          blade.z,
+          time,
+          working,
+        );
+      } else oar.impact.w = 0;
     }
-    fish(time, state, dt);
+    fish(time, state, dt, camera);
   }
   function dispose() {
     const resources = new Set(Object.values(materials));
@@ -1091,5 +1123,5 @@ export function createCraft(THREE, scene, layout) {
       resource.dispose();
     }
   }
-  return { update, dispose, bike, boat };
+  return { update, dispose, bike, boat, impacts };
 }

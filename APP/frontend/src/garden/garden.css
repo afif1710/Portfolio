@@ -5,7 +5,7 @@
   --line: #1e412830;
   --gold: #ecd29c;
   --serif: 'EB Garamond', Garamond, Georgia, serif;
-  --pad: clamp(22px, 4.5vw, 86px);
+  --pad: max(clamp(22px, 4.5vw, 86px), env(safe-area-inset-left), env(safe-area-inset-right));
 }
 * {
   box-sizing: border-box;
@@ -466,6 +466,8 @@ kbd {
   text-align: center;
 }
 .context {
+  width: max-content;
+  max-width: calc(100% - 32px);
   white-space: nowrap;
 }
 .hints {
@@ -637,13 +639,13 @@ kbd {
     width: 139px;
   }
 }
-@media (pointer: coarse), (max-width: 760px) {
+@media (any-pointer: coarse), (max-width: 760px) {
   .pad {
     display: flex;
     left: var(--pad);
     right: var(--pad);
     justify-content: space-between;
-    bottom: max(16px, env(safe-area-inset-bottom));
+    bottom: max(16px, calc(5px + env(safe-area-inset-bottom)));
     pointer-events: none;
   }
   .pad > div {
@@ -668,7 +670,7 @@ kbd {
     color: var(--ink);
   }
   .pad button[aria-label='Brake'] {
-    width: 41px;
+    width: 44px;
   }
   .hints,
   kbd {
@@ -692,7 +694,7 @@ kbd {
 }
 @media (max-width: 690px) {
   :root {
-    --pad: 16px;
+    --pad: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
   }
   .top {
     padding-top: calc(14px + env(safe-area-inset-top));
@@ -766,7 +768,6 @@ kbd {
   }
   .context {
     bottom: calc(87px + env(safe-area-inset-bottom));
-    max-width: 98vw;
   }
   .context .pill,
   .toast {
@@ -786,12 +787,12 @@ kbd {
 }
 @media (max-height: 550px) {
   .top {
-    padding-top: 8px;
+    padding-top: max(8px, env(safe-area-inset-top));
     padding-bottom: 20px;
   }
   .arrival {
     gap: 7px;
-    padding-bottom: 10px;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
     padding-top: 33px;
   }
   .arrival .pill,
@@ -806,7 +807,7 @@ kbd {
   .display-actions {
     flex-direction: row;
     justify-content: center;
-    padding: 35px 0 8px;
+    padding: 35px var(--pad) max(8px, env(safe-area-inset-bottom));
   }
   .leave {
     top: 12px;
@@ -828,7 +829,7 @@ kbd {
     height: 28px;
   }
   .context {
-    bottom: 16px;
+    bottom: max(16px, calc(5px + env(safe-area-inset-bottom)));
   }
   .directions {
     top: 67px;
@@ -882,15 +883,67 @@ kbd {
     padding-inline: 10px;
   }
 }
+/* Keep the boarding action between the thumbs when a phone is rotated.
+   The two side clusters need separate space on short, narrow screens. */
 @media (max-width: 780px) and (max-height: 550px) {
-  .context {
-    bottom: 83px;
-  }
-  .directions {
-    top: 60px;
-  }
   .instruments {
     gap: 4px;
+  }
+  .context {
+    bottom: max(80px, calc(68px + env(safe-area-inset-bottom)));
+    max-width: 86vw;
+  }
+  .directions {
+    top: 61px;
+    max-width: calc(100% - 295px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    white-space: normal;
+    font-size: 12px;
+    gap: 5px;
+    padding-left: 10px;
+  }
+  .directions .circle {
+    flex-shrink: 0;
+  }
+  .mini {
+    width: 93px;
+  }
+  .top .crest,
+  .tools > .circle:not(:last-child) {
+    display: none;
+  }
+  .map-link {
+    padding: 8px 13px;
+    margin-left: 0;
+  }
+}
+@media (max-width: 530px) and (max-height: 550px) {
+  .directions {
+    top: 154px;
+    max-width: 95vw;
+  }
+}
+@media (any-pointer: coarse) {
+  .instruments .convert {
+    min-height: 40px;
+  }
+  .speed .circle {
+    min-width: 38px;
+    min-height: 36px;
+  }
+  .context .pill {
+    white-space: normal;
+  }
+  .map-link,
+  .tools .circle {
+    min-height: 40px;
+  }
+  .plant,
+  .convert,
+  .speed,
+  .directions,
+  .map-link,
+  .time-switch {
+    backdrop-filter: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 .atlas {
   display: grid;
-  grid-template-columns: minmax(320px, 28vw) 1fr;
+  grid-template-columns: minmax(346px, 28vw) minmax(0, 1fr);
   grid-template-areas: 'legend map';
   height: 100%;
 }
@@ -566,14 +566,14 @@
     display: none;
   }
 }
-@media (max-width: 760px) and (orientation: portrait), (max-width: 610px) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 539px) {
   .atlas {
     grid-template-columns: 1fr;
     grid-template-rows: 42% 58%;
     grid-template-areas: 'map' 'legend';
   }
   .atlas aside {
-    padding: 11px 18px max(14px, env(safe-area-inset-bottom));
+    padding: 11px 16px max(14px, env(safe-area-inset-bottom));
   }
   .atlas .list button {
     min-height: 44px;
@@ -619,7 +619,7 @@
   }
   .north {
     right: 8px;
-    top: 8px;
+    top: max(8px, env(safe-area-inset-top));
     font-size: 11px;
   }
   .north svg {
@@ -674,6 +674,59 @@
   }
   .booknav {
     position: relative;
+  }
+}
+@media (min-width: 540px) and (max-height: 570px) and (orientation: landscape) {
+  .atlas {
+    grid-template-columns: calc(clamp(292px, 44vw, 315px) + env(safe-area-inset-left)) minmax(0, 1fr);
+    grid-template-areas: 'legend map';
+    grid-template-rows: 1fr;
+  }
+  .atlas aside {
+    padding: 8px 11px max(9px, env(safe-area-inset-bottom)) calc(11px + env(safe-area-inset-left));
+  }
+  .tabs button {
+    font-size: 12px;
+    padding: 9px 0;
+  }
+  .atlas .list {
+    margin-block: 3px;
+  }
+  .atlas .list button {
+    font-size: 13px;
+    min-height: 41px;
+    gap: 7px;
+  }
+  .atlas .list small {
+    display: none;
+  }
+  .itinerary strong {
+    font-size: 14px;
+  }
+  .map-key {
+    left: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+  .mapzoom,
+  .north {
+    right: max(6px, env(safe-area-inset-right));
+  }
+  .north {
+    top: 6px;
+  }
+  .mapzoom {
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .mapzoom button {
+    height: 36px;
+    width: 36px;
+  }
+}
+@media (max-width: 369px) {
+  .tabs button {
+    font-size: 12px;
   }
 }
 @media (min-width: 761px) and (orientation: portrait) {

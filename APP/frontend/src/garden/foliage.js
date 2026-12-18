@@ -33,6 +33,12 @@ export function upload(attr, count) {
 // including while turning or changing from portrait to landscape.
 export function viewSlope(camera) {
   if (!camera) return 0;
-  const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
-  return Math.cos(Math.min(Math.PI, half + 0.29 + Math.abs(camera.rotation.x) * 0.92));
+  const vertical = Math.tan((camera.fov * Math.PI) / 360);
+  const pitch = Math.abs(camera.rotation.x);
+  // Project the lower and upper corners onto the ground. At a steep
+  // pitch the camera can see directly underfoot in every direction.
+  const depth = Math.cos(pitch) - vertical * Math.sin(pitch);
+  if (depth <= 0) return -1;
+  const half = Math.atan2(vertical * camera.aspect, depth);
+  return Math.cos(Math.min(Math.PI, half + 0.22));
 }

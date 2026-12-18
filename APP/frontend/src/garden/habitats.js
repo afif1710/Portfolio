@@ -1,4 +1,5 @@
 import { TAU, layout, height, sights, docks, stops, gazebos } from './layout';
+import { surfaceHeight } from './waves';
 
 const { sin, cos, hypot } = Math;
 const distance = (a, b) => hypot(b.x - a.x, b.z - a.z);
@@ -16,9 +17,7 @@ export function bloomPosition(p, time, out) {
   const magnitude = hypot(stem.cos, stem.sin);
   const dx = ((stem.cos + 0.54 * stem.sin) * 0.042 * breeze) / magnitude + 0.101 * habit;
   const dz = ((0.54 * stem.cos - stem.sin) * 0.042 * breeze) / magnitude + 0.096 * cos(phase * 13.7);
-  const wave = p.water
-    ? 0.014 * sin(stem.x * 1.2 - stem.z * 0.7 + time * 1.8) + 0.009 * sin(-stem.z * 3 - time * 2.1)
-    : 0;
+  const wave = p.water ? surfaceHeight(stem.x, stem.z, time) : 0;
   return out.set(
     p.x + (stem.cos * dx + stem.sin * dz) * h * h,
     p.y + wave,
@@ -36,7 +35,7 @@ function cycle(points, kind, random, bird, crossing) {
     const rest = bird
       ? from.feeder || from.dock
         ? 7 + random() * 3.6
-        : 1.55 + random() * 3.15
+        : 1.4 + random() * 2.9
       : 1.45 + random() * 3.85;
     const departure = duration + rest;
     duration = departure + travel;
@@ -167,7 +166,7 @@ export function birdRoutes(branches, month, feeders = []) {
   }
   const paths = [...layout.paths].sort((a, b) => a.line.length - b.line.length);
   for (const { line, type } of paths) {
-    const spacing = type === 'brick' || line.length === 2 ? 7.8 : 16;
+    const spacing = type === 'brick' || line.length === 2 ? 6.8 : 14;
     let next = 0.48 * spacing;
     for (let i = 1; i < line.length; i++) {
       const a = line[i - 1],
@@ -182,19 +181,19 @@ export function birdRoutes(branches, month, feeders = []) {
       next -= length;
     }
   }
-  for (let i = 0; i < layout.shoreline.length; i += 9) {
+  for (let i = 0; i < layout.shoreline.length; i += 8) {
     const { x, z } = layout.shoreline[i];
     cross(x * 0.81, z * 0.81, true);
   }
   // Long flights from bank to bank also cross the open rowing channels.
-  for (let i = 0; i < layout.shoreline.length; i += 12) {
+  for (let i = 0; i < layout.shoreline.length; i += 10) {
     const { x, z } = layout.shoreline[i];
     const t = 0.17 + random() * 0.41;
     cross(x * t, z * t, true);
   }
   const clusters = new Set();
   for (const branch of available) {
-    const key = Math.floor((branch.x + 9) / 19) * 100 + Math.floor(branch.z / 19);
+    const key = Math.floor((branch.x + 8) / 17) * 100 + Math.floor(branch.z / 17);
     if (clusters.has(key) || layout.pathDistance(branch.x, branch.z) > 14) continue;
     clusters.add(key);
     add(branch, random() < 0.42 ? seasonal[month] : visitors[Math.floor(random() * 3)]);

@@ -487,7 +487,25 @@ function plantGarden(T, layout) {
       brightness * 0.94,
       brightness * (0.96 + random() * 0.28),
     );
-    const placement = { x, z, kind, transform: pose.matrix.clone(), color, radius: spec.spread * h };
+    // Keep the pigment shift identical on live leaves and the distant
+    // canopy. Preserve blossom colours, bark, and the red maple accents.
+    const leafColor = color.clone();
+    if (kind !== 'bloom') {
+      leafColor.r *= kind === 'maple' ? 0.91 : 0.76;
+      leafColor.g *= kind === 'maple' ? 1.12 : 1.2;
+      leafColor.b *= 0.94;
+    }
+    const shift = Math.sin(x * 1.27 + z * 0.51);
+    const placement = {
+      x,
+      z,
+      kind,
+      transform: pose.matrix.clone(),
+      color,
+      leafColor,
+      shift,
+      radius: spec.spread * h,
+    };
     placements.push(placement);
     if (!background) {
       const name = pick(spec.names);
@@ -694,11 +712,11 @@ export function createTrees(T, scene, layout, compact = false) {
       const dx = tree.x - x,
         dz = tree.z - z;
       const d2 = dx * dx + dz * dz;
-      const shift = Math.sin(tree.x * 1.27 + tree.z * 0.51);
+      const shift = tree.shift;
       if (d2 > (346 + 16 * shift) ** 2) continue;
       const dist = Math.sqrt(d2),
         along = vx * dx + vz * dz;
-      if (dist > 21 && along < dist * slope - tree.radius * 1.8 - 4) continue;
+      if (along < dist * slope - tree.radius * 1.45 - 2.1) continue;
       // Select the trunk and crown together, including in pond reflections.
       const near = (compact ? 15 : 18) + shift * 2;
       const far = (compact ? 45 : 53) + shift * 6;
@@ -706,7 +724,10 @@ export function createTrees(T, scene, layout, compact = false) {
       for (const mesh of layers.get(tree.kind)[tree.level]) {
         const i = mesh.count++;
         mesh.setMatrixAt(i, tree.transform);
-        mesh.setColorAt(i, tree.color);
+        mesh.setColorAt(
+          i,
+          mesh.material === materials.foliage || mesh.material === backdrop ? tree.leafColor : tree.color,
+        );
       }
       if (tree.fruit && d2 < 17 * 17) {
         const { width, height, color } = tree.fruit;
