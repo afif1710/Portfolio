@@ -1,4 +1,5 @@
 import { bakeCanopy } from './sunlight';
+import textures from './data/textures.json';
 import { detailLevel, upload, samplePigmentAtlas, viewSlope } from './foliage';
 const ASSETS = '/garden/trees/';
 const TURN = Math.PI * 2;
@@ -369,7 +370,7 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
     fruit: cherry,
   };
   const foliage = new T.MeshBasicMaterial({
-    map: texture('branches.webp'),
+    map: texture(textures.branches),
     alphaTest: 0.36,
     side: T.DoubleSide,
     vertexColors: true,
@@ -512,7 +513,12 @@ function plantGarden(T, layout) {
       if (kind === 'fruit') placement.fruit = FRUIT[name];
       if (Math.hypot(x / 360, z / 265) < 1.01) {
         labels.push({ x, y: y + 1.63, z, name });
-        colliders.push({ x, z, r: kind === 'bamboo' ? 0.8 : Math.max(0.2, h * spec.trunk * 1.11) });
+        colliders.push({
+          x,
+          z,
+          r: kind === 'bamboo' ? 0.8 : Math.max(0.2, h * spec.trunk * 1.11),
+          material: 'wood',
+        });
       }
     }
   }
@@ -611,7 +617,7 @@ function shadeGround(field, trees) {
 }
 
 function distanceCanopy(T, loader) {
-  const texture = loader.load(ASSETS + 'grove.webp?v=pigment-1');
+  const texture = loader.load(ASSETS + textures.grove);
   texture.colorSpace = T.SRGBColorSpace;
   const backdrop = new T.MeshBasicMaterial({ map: texture, alphaTest: 0.32, side: T.DoubleSide });
   backdrop.onBeforeCompile = (shader) => {
@@ -632,17 +638,11 @@ function distanceCanopy(T, loader) {
   return backdrop;
 }
 
-export function createTrees(T, scene, layout, compact = false) {
+export function createTrees(T, scene, layout, compact, loader) {
   const root = new T.Group();
   root.name = 'Garden canopy';
   scene.add(root);
   const clock = { value: 0 };
-  const manager = new T.LoadingManager();
-  const ready = new Promise((resolve, reject) => {
-    manager.onLoad = resolve;
-    manager.onError = (url) => reject(new Error('Could not load ' + url));
-  });
-  const loader = new T.TextureLoader(manager);
   const materials = treeMaterials(T, clock, loader);
   const backdrop = distanceCanopy(T, loader);
   const { placements, colliders, labels } = plantGarden(T, layout);
@@ -766,7 +766,6 @@ export function createTrees(T, scene, layout, compact = false) {
   }
   update(0, { x: 0, z: 125 });
   return {
-    ready,
     update,
     labels,
     grove: backdrop.map,

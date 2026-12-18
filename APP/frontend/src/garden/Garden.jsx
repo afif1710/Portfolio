@@ -49,13 +49,13 @@ import profile from './data/profile.json';
 import portfolioProfile from '../data/profile.json';
 import GuideMap, { MiniMap } from './GuideMap';
 import Portfolio from './Portfolio';
-import { ambience } from './sound';
+import { ambience, soundEnabled, rememberSound } from './sound';
 import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/eb-garamond/latin-500.css';
 import './garden.css';
 
-const Scene = lazy(() => import('./Scene'));
+const Scene = lazy(() => import(/* webpackChunkName: "garden-scene" */ './Scene'));
 const nav = {
   about: 'About',
   projects: 'Projects',
@@ -226,7 +226,7 @@ export default function Garden() {
   const [started, start] = useState(false),
     [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false);
-  const [sound, setSound] = useState(false),
+  const [sound, setSound] = useState(soundEnabled),
     [night, setNight] = useState(false),
     [names, showNames] = useState(true);
   const [selection, select] = useState('about');
@@ -241,18 +241,8 @@ export default function Garden() {
     afloat = hud.mode === 'boat';
   const Mode = iconFor[hud.mode];
   const toggleAudio = () => {
-    const disable = () => {
-      game.audio?.dispose();
-      game.audio = null;
-      setSound(false);
-    };
-    if (game.audio) return disable();
-    try {
-      game.audio = ambience(game, disable);
-      setSound(!!game.audio);
-    } catch {
-      disable();
-    }
+    rememberSound(!sound);
+    setSound(!sound);
   };
   const interact = () => {
     const p = nearby(s);
@@ -431,10 +421,24 @@ export default function Garden() {
       document.removeEventListener('visibilitychange', visible);
     };
   }, [game, s]);
+  // Keep audio downloads and decoding out of the entrance's loading path.
+  useEffect(() => {
+    if (!sound || !ready || failed) return;
+    const unavailable = () => setSound(false);
+    try {
+      game.audio = ambience(game, unavailable);
+      if (!game.audio) unavailable();
+    } catch {
+      unavailable();
+    }
+    return () => {
+      game.audio?.dispose();
+      game.audio = null;
+    };
+  }, [game, sound, ready, failed]);
   useEffect(() => {
     game.audio?.sync(stopped || failed);
-  }, [game, sound, stopped, failed, night]);
-  useEffect(() => () => game.audio?.dispose(), [game]);
+  }, [game, sound, ready, stopped, failed, night]);
   const open = (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -549,7 +553,11 @@ export default function Garden() {
               <Sun aria-hidden="true" />
               <Moon aria-hidden="true" />
             </button>
-            <Control title={sound ? 'Mute garden' : 'Garden sounds'} onClick={toggleAudio}>
+            <Control
+              className="circle sound-toggle"
+              title={sound ? 'Mute garden' : 'Unmute garden'}
+              onClick={toggleAudio}
+            >
               {sound ? <Volume2 /> : <VolumeX />}
             </Control>
             <Tooltip.Provider delayDuration={240}>
@@ -779,7 +787,7 @@ export default function Garden() {
             Plant names · {names ? 'On' : 'Off'}
           </button>
           <button onClick={toggleAudio}>
-            <Volume2 />
+            {sound ? <Volume2 /> : <VolumeX />}
             Garden sounds · {sound ? 'On' : 'Off'}
           </button>
           {afloat && (

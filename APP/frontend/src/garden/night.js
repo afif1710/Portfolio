@@ -1,16 +1,15 @@
 import * as T from 'three';
 import { bakeLamps, halos } from './lanterns';
 
-// Sample the garden's cloud panorama in the same orientation as the day sky.
-// Only sky pixels pass the depth test. The mirror camera sees the same moon.
-function eveningSky(scene, dusk, moon) {
+// Sample the full panorama directly for both cameras. Using it as a Three
+// background would also build six 1792px cube faces just to draw the sky.
+function gardenSky(scene, dusk, moon) {
   const sky = new T.Mesh(
     new T.BoxGeometry(2, 2, 2),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      transparent: true,
-      uniforms: { clouds: { value: scene.background }, dusk, moon },
+      uniforms: { clouds: { value: scene.environment }, dusk, moon },
       vertexShader: `
       varying vec3 ray;
       void main(){
@@ -38,6 +37,13 @@ function eveningSky(scene, dusk, moon) {
         vec3 d=normalize(ray);
         vec2 uv=vec2(fract((atan(d.z,d.x)+2.12)*.15915494+.5),asin(clamp(d.y,-1.,1.))*.31830989+.5);
         vec3 day=texture2D(clouds,uv).rgb;
+        // Match the original sRGB background and fade in output space,
+        // including when the pond mirror renders to its linear target.
+        vec4 daylight=linearToOutputTexel(vec4(day*1.13,1.));
+        if(dusk<=0.) {
+          gl_FragColor=daylight;
+          return;
+        }
         float mist=smoothstep(.28,.94,day.r)*smoothstep(.07,.27,d.y);
         float elevation=clamp(d.y,0.,1.);
         vec3 air=mix(vec3(.005,.012,.045),vec3(.067,.123,.206),exp(-5.6*elevation));
@@ -50,17 +56,17 @@ function eveningSky(scene, dusk, moon) {
         float disc=1.-smoothstep(.0216,.0235,dist);
         float seas=sin(6.*q.x+sin(7.*q.y))*sin(4.*q.y-q.x*3.)+.26*sin(q.x*24.+q.y*16.);
         colour=mix(colour,vec3(1.45,1.73,1.96)*(1.+.36*seas-.35*mist),disc);
-        gl_FragColor=vec4(colour,dusk);
+        gl_FragColor=vec4(colour,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        gl_FragColor=mix(daylight,gl_FragColor,dusk);
       }`,
     }),
   );
-  sky.renderOrder = -10;
+  sky.renderOrder = 10;
   sky.frustumCulled = false;
   sky.layers.enable(1);
   scene.add(sky);
-  return sky;
 }
 
 // Run after wind, leaf transmission and the sun shadow bake. Apply light
@@ -131,7 +137,7 @@ function shadeMaterial(material, { dusk, lampMap, bow }) {
 export function createEvening(scene, grounds, structures) {
   const { dusk, moon, lampMap } = grounds;
   lampMap.value = bakeLamps(structures.lanterns);
-  const sky = eveningSky(scene, dusk, moon);
+  gardenSky(scene, dusk, moon);
   const glow = halos(scene, structures.lanterns, dusk);
   const day = scene.fog.color.clone(),
     night = new T.Color(0x253d5c);
@@ -142,7 +148,7 @@ export function createEvening(scene, grounds, structures) {
   });
   receivers.forEach((m) => shadeMaterial(m, grounds));
   let phase = 0;
-  sky.visible = glow.visible = false;
+  glow.visible = false;
   return {
     update(enabled, reduced, dt) {
       const target = enabled ? 1 : 0;
@@ -150,7 +156,7 @@ export function createEvening(scene, grounds, structures) {
       phase = reduced ? target : T.MathUtils.clamp(phase + (enabled ? dt : -dt) / 1.15, 0, 1);
       const t = phase * phase * (3 - 2 * phase);
       dusk.value = t;
-      sky.visible = glow.visible = t > 0;
+      glow.visible = t > 0;
       scene.fog.color.lerpColors(day, night, t);
       for (const { screen } of structures.displays) screen.material.color.setScalar(1 - 0.29 * t);
       grounds.refresh();

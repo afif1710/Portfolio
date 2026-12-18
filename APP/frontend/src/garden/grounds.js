@@ -3,31 +3,15 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { clamp, height, layout, shoreDistance } from './layout';
 import { rippleSlopes, waterShader } from './pond';
 import { viewSlope, upload } from './foliage';
+import textures from './data/textures.json';
 
-export const surfaceFiles = [
-  'daylight',
-  'lawn',
-  'lawn-n',
-  'soil',
-  'path',
-  'path-n',
-  'gravel',
-  'gravel-n',
-  'stone',
-  'stone-n',
-  'oak',
-  'oak-n',
-  'rock',
-  'sandstone',
-];
-export function surfaceMaterials(images) {
+export function surfaceMaterials(loader) {
   const maps = {};
-  surfaceFiles.forEach((name, i) => {
-    const tex = images[i];
+  textures.surfaces.forEach((name) => {
+    const tex = loader.load('/garden/grounds/' + name + '.webp');
     tex.colorSpace = name.endsWith('-n') ? T.NoColorSpace : T.SRGBColorSpace;
     if (name !== 'daylight') tex.wrapS = tex.wrapT = T.RepeatWrapping;
     tex.anisotropy = ['path', 'gravel', 'oak'].includes(name) ? 4 : 2;
-    tex.needsUpdate = true;
     maps[name] = tex;
   });
   function surface(name, tint, roughness = 0.82) {
@@ -404,11 +388,8 @@ export function makeGrounds(scene, mat, gl) {
   const updateStones = shoreStones(scene, mat.rock);
   const sky = mat.maps.daylight;
   sky.mapping = T.EquirectangularReflectionMapping;
-  scene.background = sky;
   scene.environment = sky;
   scene.environmentIntensity = 0.38;
-  scene.backgroundIntensity = 1.13;
-  scene.backgroundRotation.y = 2.12;
   scene.environmentRotation.y = 2.12;
   scene.fog = new T.FogExp2(0x9cbfba, 0.0031);
   const ambience = new T.HemisphereLight(0xeaf6ff, 0xb9b591, 1.58);
@@ -565,7 +546,7 @@ export function makeGrounds(scene, mat, gl) {
       water.dispose();
       sun.shadow.dispose();
       scene.environment = null;
-      scene.background = null;
+      Object.values(mat.maps).forEach((texture) => texture.dispose());
     },
   };
 }

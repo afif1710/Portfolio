@@ -123,11 +123,12 @@ export function makeStructures(scene, mat, field) {
       root.add(mesh);
       return mesh;
     }
-    function solid(a, c, r) {
+    function solid(a, c, r, material = 'stone') {
       colliders.push({
         x: x + a * Math.cos(angle) - c * Math.sin(angle),
         z: z + c * Math.cos(angle) + a * Math.sin(angle),
         r,
+        material,
       });
     }
     // Local fixture coordinates also place the pool of light and glass glow.
@@ -194,7 +195,7 @@ export function makeStructures(scene, mat, field) {
         shape(post, iron, u, h / 2 + 0.12, v, 0.025, h, 0.025);
         shape(tip, brass, u, h + 0.18, v, 0.06, 0.2, 0.06);
         if (i % 2 === 1) shape(ring, iron, u, 0.59, v, 0.18, 0.18, 0.18, 0, 0, Math.PI / 2);
-        if (i % 4 === 0) solid(u, v, 0.11);
+        if (i % 4 === 0) solid(u, v, 0.11, 'metal');
       }
       for (const h of [0.24, 0.87, 2.35])
         shape(box, iron, dir * 2.86, h, -1.5, 0.086, 0.085, 3, 0, 0, dir * 0.113);
@@ -244,7 +245,7 @@ export function makeStructures(scene, mat, field) {
   }
   gate();
   docks.forEach((d) => {
-    const { shape, sign, lantern, finish } = building(d.shoreX, 0, d.shoreZ, d.yaw, 145);
+    const { shape, sign, lantern, finish, solid } = building(d.shoreX, 0, d.shoreZ, d.yaw, 145);
     for (let i = 0; i < 52; i++) {
       const z = -7.9 + i * 0.25;
       shape(box, wood, 0, 0.397 + Math.max(0, z) * 0.089, z, 2.86, 0.135, 0.242, 0, z > 0 ? -0.089 : 0);
@@ -252,6 +253,7 @@ export function makeStructures(scene, mat, field) {
     for (const side of [-1, 1]) {
       shape(box, wood, side, 0.25, -2.8, 0.21, 0.24, 10.4);
       for (const z of [-7.68, -4.6, -1.6, 1.4, 4.4]) {
+        if (z > 0) solid(1.33 * side, z, 0.13, 'wood');
         const top = 1.02 + Math.max(0, z) * 0.089;
         shape(post, wood, 1.33 * side, top - 2, z, 0.115, 4, 0.115);
         shape(post, iron, 1.33 * side, top, z, 0.13, 0.085, 0.13);
@@ -295,7 +297,7 @@ export function makeStructures(scene, mat, field) {
     shape(box, stone, 0, -0.17, 0, 4.56, 0.54, 2.82);
     for (const side of [-1, 1]) {
       for (const z of [-1.18, 1.18]) {
-        solid(2 * side, z, 0.18);
+        solid(2 * side, z, 0.18, 'wood');
         shape(box, wood, 2 * side, 1.54, z, 0.154, 2.98, 0.154);
         shape(box, iron, 2 * side, 0.22, z, 0.24, 0.42, 0.24);
         shape(box, brass, 2 * side, 2.64, z, 0.19, 0.125, 0.19);
@@ -313,7 +315,7 @@ export function makeStructures(scene, mat, field) {
         shape(box, iron, 1.13 * side, 3.31, i * 0.55, 2.4, 0.08, 0.078, -side * 0.282);
       shape(box, wood, 1.1 * side, 1.28, -0.12, 0.12, 2.31, 0.12);
     }
-    for (const x of [-1.2, -0.6, 0, 0.6, 1.2]) solid(x, 0.18, 0.48);
+    for (const x of [-1.2, -0.6, 0, 0.6, 1.2]) solid(x, 0.18, 0.48, 'wood');
     shape(box, wood, 0, 0.892, 0.2, 3.17, 0.135, 1);
     shape(box, iron, 0, 1.71, 0, 2.58, 1.48, 0.13);
     shape(box, brass, 0, 1.71, 0.067, 2.52, 1.417, 0.009);
@@ -381,9 +383,9 @@ export function makeStructures(scene, mat, field) {
     for (const i of [-1, 1]) {
       shape(box, iron, i * 0.81, 0.26, 0, 0.085, 0.59, 0.56);
       shape(box, iron, i * 0.81, 0.54, -0.25, 0.064, 1.08, 0.073);
-      solid(i * 0.81, 0, 0.32);
+      solid(i * 0.81, 0, 0.32, 'metal');
     }
-    solid(0, 0, 0.38);
+    solid(0, 0, 0.38, 'wood');
     for (let i = 0; i < 4; i++) {
       shape(box, wood, 0, 0.5, i * 0.133 - 0.16, 2.13, 0.056, 0.119);
       shape(box, wood, 0, 0.63 + i * 0.121, -0.216, 2.13, 0.101, 0.052);
@@ -401,7 +403,7 @@ export function makeStructures(scene, mat, field) {
         for (let j = 0; j <= 10; j++) {
           shape(box, iron, side * 5, 2, -2.5 - j * 0.9, 0.084, 4, 0.084);
           shape(box, iron, side * 2.5, 5, -2.5 - j * 0.9, 5.47, 0.086, 0.086, -side * 0.38);
-          solid(side * 5, -2.5 - j * 0.9, 0.19);
+          solid(side * 5, -2.5 - j * 0.9, 0.19, 'metal');
         }
         shape(box, stone, side * 5, 0.22, -7, 0.28, 0.88, 9);
         shape(box, iron, side * 5, 4, -7, 0.14, 0.165, 9);
@@ -416,7 +418,7 @@ export function makeStructures(scene, mat, field) {
     if (!layout.isClear(x, z, 0.24)) return;
     const y = height(x, z);
     const { shape, solid, finish } = building(x, y, z, angle, 45);
-    solid(0, 0, 0.095);
+    solid(0, 0, 0.095, 'wood');
     shape(post, wood, 0, 0.73, 0, 0.039, 1.56, 0.039);
     shape(post, iron, 0, 0.095, 0, 0.064, 0.23, 0.064);
     shape(post, iron, 0, 1.476, 0, 0.067, 0.107, 0.067);

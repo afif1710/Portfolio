@@ -441,7 +441,7 @@ function guideLights(kit, site, solid, lanterns) {
     const x = side * 1.82,
       z = 4.52;
     at(x, 0, z, 0, () => {
-      solid(0, 0, 0.132);
+      solid(0, 0, 0.132, 'metal');
       shadow(0, 0, 0.84, 0.84);
       drum('metal', iron, 0, 0.046, 0, 0.118, 0.092, 0.165, 8);
       drum('metal', iron, 0, 0.29, 0, 0.073, 0.42, 0.092, 8);
@@ -471,9 +471,14 @@ export function createGazebos(scene, maps, colliders, lanterns, ground) {
     root.rotation.y = -site.yaw;
     root.name = site.id;
     const kit = joinery(root, materials);
-    function solid(x, z, r) {
+    function solid(x, z, r, material = 'wood') {
       const pt = kit.mapPoint(x, z);
-      colliders.push({ x: center.x + pt.x * cos - pt.z * sin, z: center.z + pt.z * cos + pt.x * sin, r });
+      colliders.push({
+        x: center.x + pt.x * cos - pt.z * sin,
+        z: center.z + pt.z * cos + pt.x * sin,
+        r,
+        material,
+      });
     }
     foundation(kit, site, design, ground);
     portico(kit, design, solid);

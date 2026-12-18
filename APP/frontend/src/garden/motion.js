@@ -36,6 +36,8 @@ export function startState() {
     stroke: 0,
     rowing: 0,
     pedaling: false,
+    impact: null,
+    deflection: 0,
     bike: { x: 2.12, z: 121.4, yaw: -0.85 },
     boat: { x: first.boatX, z: first.boatZ, yaw: first.boatYaw },
     look: 0,
@@ -63,6 +65,8 @@ export function stopMotion(s) {
     steer: 0,
     rowing: 0,
     pedaling: false,
+    impact: null,
+    deflection: 0,
     auto: false,
     cruise: 0,
     panX: 0,
@@ -246,6 +250,32 @@ export function dragView(s, dx, dy, reduced = false) {
   s.panY += y;
 }
 
+// A single compression and release, with no oscillating camera shake.
+export function impactMotion(s) {
+  if (!s.impact) return 0;
+  const t = (s.time - s.impact.time) / 0.32;
+  return t >= 1 ? 0 : s.impact.force * 6.75 * t * (1 - t) ** 2;
+}
+
+function strike(s, hit) {
+  const normalSpeed = s.speed * hit.direct;
+  if (normalSpeed > 0.46 && (!s.impact || s.time - s.impact.time > 0.42)) {
+    s.impact = { time: s.time, force: normalSpeed / 6.45, material: hit.material, side: hit.side };
+  }
+  if (hit.direct >= 0.55) {
+    s.speed = 0;
+    s.pedaling = false;
+  } else {
+    // A graze deflects the front wheel along the tangent and sheds speed.
+    const angle = Math.sign(hit.side) * Math.asin(hit.direct);
+    s.yaw -= angle;
+    // Constrain travel immediately, but let the frame and view follow the
+    // new heading over a fraction of a second instead of snapping sideways.
+    s.deflection += angle;
+    s.speed *= Math.abs(hit.side) * (1 - 0.65 * hit.direct);
+  }
+}
+
 export function step(s, input, dt, move) {
   s.time += dt;
   if (s.focus) return;
@@ -270,6 +300,7 @@ export function step(s, input, dt, move) {
     const bike = s.mode === 'bike';
     s.steer = damp(s.steer, turn, bike ? 6.7 : 10, dt);
     if (bike) {
+      s.deflection = damp(s.deflection, 0, 14, dt);
       if (input.pace) s.speed += input.pace * 0.65;
       s.pedaling = accel > 0 && !input.brake;
       s.speed += dt * (accel > 0 ? 2.3 : accel < 0 ? -4.2 : -0.32 - 0.08 * s.speed);
@@ -294,7 +325,8 @@ export function step(s, input, dt, move) {
         });
       if (allowed && Math.hypot(x / perimeter.x, z / perimeter.z) < 1) {
         if (bike) s.speed = clamp(s.speed - (height(x, z) - height(s.x, s.z)) * 1.25, 0, 6.45);
-        if (Math.hypot(delta.x, delta.z) < Math.abs(s.speed) * dt * 0.12) s.speed = 0;
+        if (bike && delta.hit) strike(s, delta.hit);
+        else if (Math.hypot(delta.x, delta.z) < Math.abs(s.speed) * dt * 0.12) s.speed = 0;
         s.x = x;
         s.z = z;
       } else {

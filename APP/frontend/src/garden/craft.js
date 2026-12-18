@@ -1,5 +1,6 @@
 import { viewSlope } from './foliage';
 import { bladeRipple, surfaceHeight } from './waves';
+import { halfWheelbase } from './collision';
 
 // All dimensions are metres. Forward is local -Z, and the hubs rotate around X.
 const TAU = Math.PI * 2;
@@ -1032,7 +1033,7 @@ export function createCraft(THREE, scene, layout) {
       distant.quaternion.copy(model.quaternion);
     }
   }
-  function update(time, state, camera) {
+  function update(time, state, camera, compression = 0, deflection = 0) {
     const elapsed = previous === null ? 0 : Math.max(0, time - previous);
     const dt = Math.min(0.12, elapsed);
     previous = time;
@@ -1040,21 +1041,21 @@ export function createCraft(THREE, scene, layout) {
       afloat = state.mode === 'boat';
     const parking = state.bike;
     const speed = riding ? state.speed : 0;
-    const heading = parking.yaw;
-    const fx = 0.553 * Math.sin(heading),
-      fz = -0.553 * Math.cos(heading);
+    const heading = parking.yaw + deflection;
+    const fx = halfWheelbase * Math.sin(heading),
+      fz = -halfWheelbase * Math.cos(heading);
     const frontGround = layout.walkingHeight(parking.x + fx, parking.z + fz);
     const backGround = layout.walkingHeight(parking.x - fx, parking.z - fz);
     steering += ((riding ? state.steer * 0.32 : -0.11) - steering) * (1 - Math.exp(-dt * 10));
     bike.position.set(parking.x, (frontGround + backGround) * 0.5 + 0.012, parking.z);
     bike.rotation.set(
-      Math.atan2(frontGround - backGround, 1.106),
+      Math.atan2(frontGround - backGround, 2 * halfWheelbase) - 0.019 * compression,
       -heading,
       riding ? -steering * Math.min(0.36, Math.abs(speed) * 0.07) : 0.082,
       'YXZ',
     );
     detail(bike, farBike, state, 23, 74);
-    pivot.rotation.y = -steering;
+    pivot.rotation.y = -steering + (state.impact?.side || 0) * compression * 0.1;
     wheelAngle = (wheelAngle - (speed * dt) / 0.351) % TAU;
     front.rotation.x = back.rotation.x = wheelAngle;
     if (riding && state.pedaling) pedalAngle = (pedalAngle - (speed * dt) / 0.85) % TAU;

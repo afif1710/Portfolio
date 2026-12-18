@@ -1,4 +1,5 @@
-import { movementSounds } from './sound';
+import { movementSounds, rememberSound, soundEnabled } from './sound';
+import { impactBuffer } from './impact';
 import { startState } from './motion';
 import { layout } from './layout';
 
@@ -23,6 +24,45 @@ function garden(mode = 'walk') {
   const calls = (name) => events.filter((e) => e.name === name);
   return { s, world, mix, tick, calls };
 }
+
+test('sound starts enabled, and only an explicit mute persists', () => {
+  expect(soundEnabled()).toBe(true);
+  rememberSound(false);
+  expect(soundEnabled()).toBe(false);
+  rememberSound(true);
+  expect(soundEnabled()).toBe(true);
+});
+
+test('contact sounds follow the side, material and force of a fresh hit, once per strike', () => {
+  const { s, tick, calls } = garden('bike');
+  tick({ impact: { time: s.time, force: 0.93, material: 'metal', side: -0.4 } });
+  tick({});
+  tick({});
+  expect(calls('hit-metal')).toHaveLength(1);
+  expect(calls('hit-metal')[0].pan).toBeLessThan(0);
+  tick({ impact: { time: s.time, force: 0.19, material: 'wood', side: 0.4 } });
+  expect(calls('hit-wood')[0].gain).toBeLessThan(calls('hit-metal')[0].gain);
+  expect(calls('hit-wood')[0].pan).toBeGreaterThan(0);
+  tick({ impact: { time: s.time - 1, force: 1, material: 'stone', side: 0 } });
+  expect(calls('hit-stone')).toHaveLength(0);
+});
+
+test('the metal post rings out longer than timber and all impact tails settle', () => {
+  const ctx = {
+    createBuffer: (_, n) => {
+      const samples = new Float32Array(n);
+      return { getChannelData: () => samples };
+    },
+  };
+  const tail = (material) => {
+    const samples = impactBuffer(ctx, material).getChannelData(0);
+    expect(Math.max(...samples.map(Math.abs)) * 0.55).toBeLessThan(1);
+    expect(Math.max(...samples.slice(-200).map(Math.abs))).toBeLessThan(0.003);
+    return Math.max(...samples.slice(4800).map(Math.abs));
+  };
+  expect(tail('metal')).toBeGreaterThan(tail('wood') * 3);
+  expect(tail('stone')).toBeLessThan(0.005);
+});
 
 test('steps follow actual distance and ground, ignoring jumps, turns and resting', () => {
   const { tick, calls } = garden();

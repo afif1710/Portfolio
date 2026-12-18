@@ -58,6 +58,8 @@ const webpackConfig = {
       };
       if (isDevServer) webpackConfig.output.filename = "static/js/[name].js";
       gardenPage.options.chunks = ["main"];
+      // The HTML preload hints and the renderer must request identical URLs.
+      gardenPage.options.textures = require("./src/garden/data/textures.json");
       webpackConfig.plugins.push(
         new gardenPage.constructor({
           ...gardenPage.userOptions,
