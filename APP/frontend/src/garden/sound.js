@@ -1,31 +1,229 @@
-// Optional wind and water, mixed quietly and generated locally.
-export function ambience(s) {
-  if (!window.AudioContext) return;
-  const ctx = new AudioContext(),
-    out = ctx.createGain();
-  out.gain.value = 0.08;
-  out.connect(ctx.destination);
-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 6, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  const wind = ctx.createBufferSource(),
-    breeze = ctx.createBiquadFilter();
-  wind.buffer = buffer;
-  wind.loop = true;
-  breeze.type = 'lowpass';
-  breeze.frequency.value = 510;
-  wind.connect(breeze);
-  breeze.connect(out);
-  wind.start();
-  const beat = setInterval(() => {
-    const water = s.mode === 'boat',
-      now = ctx.currentTime;
-    const flow = water ? (1 + Math.sin(s.stroke)) * 0.5 : Math.abs(s.speed) * 0.16;
-    breeze.frequency.setTargetAtTime(380 + Math.sin(s.time * 0.92) * 80 + flow * 840, now, 0.26);
-    out.gain.setTargetAtTime(0.057 + 0.032 * flow, now, 0.18);
-  }, 120);
-  return () => {
-    clearInterval(beat);
-    ctx.close();
+import { clamp, layout, onTerrace, shoreDistance } from './layout';
+import clips from './soundClips.json';
+
+const between = (min, max) => min + Math.random() * (max - min);
+function panTo(s, x, z) {
+  const yaw = s.yaw + s.look;
+  const dx = x - s.x,
+    dz = z - s.z;
+  return (0.72 * (dx * Math.cos(yaw) + dz * Math.sin(yaw))) / Math.max(0.5, Math.hypot(dx, dz));
+}
+
+// Distances are metres travelled, not elapsed key presses. The same rules
+// apply to keyboard, touch, assisted travel and reduced-motion cameras.
+export function movementSounds(play, loop) {
+  let x,
+    z,
+    mode,
+    foot = 1,
+    stride = 0,
+    brush = 0;
+  let nextBrush = 0,
+    lastWood = -1,
+    lastCall = 0;
+  const wet = [false, false];
+  return (s, world, night, now) => {
+    const bike = s.mode === 'bike',
+      boat = s.mode === 'boat';
+    const moved = Math.hypot(s.x - x, s.z - z);
+    const speed = Math.abs(s.speed);
+    const moving = moved > 0.001 && moved < 1.6 && mode === s.mode && !s.seated && !s.focus;
+    if (mode && mode !== s.mode && !boat && mode !== 'boat' && moved < 3 && !s.seated) {
+      play('stand', 0.095, bike ? 0.22 : -0.22, bike ? 1 : 0.86);
+    }
+    if (!moving) {
+      stride = 0.48;
+      brush = 0;
+    }
+    x = s.x;
+    z = s.z;
+    mode = s.mode;
+
+    const bank = clamp(1 - shoreDistance(x, z) / 21, 0, 1);
+    loop('shore', bank * bank * (boat ? 0.078 + speed * 0.008 : 0.072), 0.93 + (boat ? speed * 0.038 : 0));
+    if (now > lastCall) {
+      if (night) {
+        play('cricket', 0.079, between(-0.65, 0.65), between(0.83, 1.01));
+      } else {
+        const perch = world.wildlife.nearbyPerch(x, z);
+        const pan = perch ? panTo(s, perch.x, perch.z) : between(-0.58, 0.58);
+        const volume = perch ? 0.168 - Math.hypot(x - perch.x, z - perch.z) * 0.002 : 0.086;
+        play('bird', volume, pan, between(0.91, 1.04));
+      }
+      lastCall = now + (night ? between(5, 11) : between(4, 9));
+    }
+
+    const roll = bike && moving ? Math.sqrt(speed / 6.45) : 0;
+    const path = moving && !boat && (layout.pathDistance(x, z, true) <= 0 || onTerrace(x, z));
+    loop('tyres', roll * (path ? 0.052 : 0.036), 0.54 + speed * 0.1);
+    loop('gears', roll * (s.pedaling ? 0.041 : 0.077), 0.45 + speed * 0.072);
+
+    // A blade can remain under water across many frames. Play just its entry.
+    world.craft.impacts.forEach((impact, i) => {
+      const touching = boat && impact.w > 0.035 && s.time - impact.z < 0.13;
+      if (touching && !wet[i]) {
+        const pan = panTo(s, impact.x, impact.y);
+        play('oar', 0.063 + 0.033 * impact.w, pan, between(0.86, 1.02));
+        if (now - lastWood > 0.9) {
+          play('wood', 0.052, pan * 0.42, between(0.84, 1.06));
+          lastWood = now;
+        }
+      }
+      wet[i] = touching;
+    });
+
+    if (!moving || boat) return;
+    if (!bike) {
+      stride += moved;
+      if (stride >= 0.77) {
+        stride %= 0.77;
+        foot *= -1;
+        play(path ? 'path' : 'grass', 0.095 + 0.019 * speed, 0.135 * foot, between(0.83, 0.99));
+      }
+    }
+    brush -= moved;
+    if (brush > 0 || now < nextBrush) return;
+    const ahead = bike ? 0.64 : 0.15;
+    const stem = world.flowers.brushAt(
+      x + ahead * Math.sin(s.yaw),
+      z - ahead * Math.cos(s.yaw),
+      bike ? 0.62 : 0.46,
+    );
+    if (stem) {
+      play('brush', 0.089 + 0.009 * speed, panTo(s, stem.x, stem.z), between(0.78, 0.92) + 0.028 * speed);
+      brush = between(0.85, 1.44);
+      nextBrush = now + between(0.44, 0.6);
+    }
+  };
+}
+
+const beds = ['canopy', 'evening', 'shore', 'tyres', 'gears'];
+
+// Called directly by the sound button so mobile browsers can unlock audio.
+// Nothing is requested, decoded or scheduled while sound is opted out.
+export function ambience(game, unavailable) {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return null;
+  const ctx = new Context();
+  const abort = new AbortController();
+  const master = ctx.createGain();
+  master.gain.value = 0;
+  master.connect(ctx.destination);
+  const layers = {};
+  const previous = {};
+  const accents = new Set();
+  let details,
+    quiet = false,
+    suspension,
+    nextUpdate = 0;
+  const resume = () => {
+    if (ctx.state !== 'running')
+      ctx.resume().catch(() => {
+        if (!abort.signal.aborted) unavailable();
+      });
+  };
+  resume();
+
+  function loop(name, volume, rate = 1) {
+    const layer = layers[name];
+    if (!layer) return;
+    const fade = name === 'tyres' || name === 'gears' ? 0.07 : 0.55;
+    if (layer.volume !== volume) {
+      layer.gain.gain.setTargetAtTime(volume, ctx.currentTime, fade);
+      layer.volume = volume;
+    }
+    if (layer.rate !== rate) {
+      layer.source.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.095);
+      layer.rate = rate;
+    }
+  }
+  function daylight() {
+    loop('canopy', game.night ? 0 : 0.104);
+    loop('evening', game.night ? 0.029 : 0);
+  }
+  async function load(name) {
+    const res = await fetch('/garden/sounds/' + name + '.mp3', { signal: abort.signal });
+    if (!res.ok) throw new Error('Audio unavailable');
+    const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+    if (abort.signal.aborted) return;
+    if (name === 'details') {
+      details = buffer;
+      return;
+    }
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    source.buffer = buffer;
+    source.loop = true;
+    // Files include 200 ms of wrapped audio on either side of each seam.
+    source.loopStart = 0.2;
+    source.loopEnd = buffer.duration - 0.2;
+    source.connect(gain).connect(master);
+    layers[name] = { source, gain };
+    source.start(0, between(source.loopStart, source.loopEnd));
+    daylight();
+  }
+  Promise.allSettled(['details', ...beds].map(load)).then((results) => {
+    if (!abort.signal.aborted && results.every((r) => r.status === 'rejected')) unavailable();
+  });
+
+  function play(name, volume, pan, rate) {
+    if (!details) return;
+    const bank = clips[name];
+    let index = Math.floor(Math.random() * bank.length);
+    if (previous[name] === index) index = (index + 1) % bank.length;
+    previous[name] = index;
+    const [offset, length] = bank[index];
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = details;
+    source.playbackRate.value = rate;
+    gain.gain.value = volume * between(0.9, 1.04);
+    source.connect(gain);
+    if (ctx.createStereoPanner) {
+      const position = ctx.createStereoPanner();
+      position.pan.value = pan;
+      gain.connect(position).connect(master);
+    } else gain.connect(master);
+    const voice = { name, source, gain };
+    accents.add(voice);
+    source.onended = () => accents.delete(voice);
+    source.start(0, offset, length);
+  }
+
+  const score = movementSounds(play, loop);
+  return {
+    update(world) {
+      if (quiet || ctx.currentTime < nextUpdate) return;
+      nextUpdate = ctx.currentTime + 0.045;
+      score(game.s, world, game.night, ctx.currentTime);
+    },
+    sync(paused) {
+      clearTimeout(suspension);
+      quiet = paused;
+      daylight();
+      // Do not resume a half-played footstep after a map jump or let an
+      // individual call linger over the opposite time of day.
+      for (const voice of accents) {
+        if (paused || voice.name === (game.night ? 'bird' : 'cricket')) {
+          voice.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.025);
+          voice.source.stop(ctx.currentTime + 0.14);
+          accents.delete(voice);
+        }
+      }
+      master.gain.setTargetAtTime(paused ? 0 : 1, ctx.currentTime, paused ? 0.025 : 0.085);
+      if (paused) {
+        loop('tyres', 0);
+        loop('gears', 0);
+        suspension = setTimeout(() => ctx.suspend().catch(() => {}), 165);
+      } else resume();
+    },
+    dispose() {
+      quiet = true;
+      abort.abort();
+      clearTimeout(suspension);
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
+      setTimeout(() => ctx.close().catch(() => {}), 75);
+    },
   };
 }

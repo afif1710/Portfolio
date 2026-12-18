@@ -1,5 +1,5 @@
 import projects from '../data/projects.json';
-import profile from '../data/profile.json';
+import profile from './data/profile.json';
 import studio from '../data/craftedweb.json';
 import cover from '../assets/craftedweb/01.homepage.png';
 import second from '../assets/craftedweb/02.png';

@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import * as Tooltip from '@radix-ui/react-tooltip';
 import {
   AlignJustify,
   ArrowLeft,
@@ -10,6 +11,8 @@ import {
   ChevronsUp,
   CircleHelp,
   Compass,
+  FileText,
+  FolderOpen,
   Footprints,
   Leaf,
   Map as MapIcon,
@@ -42,7 +45,8 @@ import {
   visit,
 } from './motion';
 import { exhibits } from './collection';
-import profile from '../data/profile.json';
+import profile from './data/profile.json';
+import portfolioProfile from '../data/profile.json';
 import GuideMap, { MiniMap } from './GuideMap';
 import Portfolio from './Portfolio';
 import { ambience } from './sound';
@@ -97,6 +101,25 @@ function Control({ title, onClick, children, ...rest }) {
     <button type="button" aria-label={title} title={title} className="circle" onClick={onClick} {...rest}>
       {children}
     </button>
+  );
+}
+function ToolHint({ label, description, shortcut, children, ...props }) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger aria-label={label} {...props}>
+        {children}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content className="garden-tip" side="bottom" sideOffset={8} collisionPadding={12}>
+          <strong>
+            {label}
+            {shortcut && <kbd>{shortcut}</kbd>}
+          </strong>
+          {description}
+          <Tooltip.Arrow width={14} height={7} />
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
   );
 }
 function Pad({ game }) {
@@ -203,7 +226,7 @@ export default function Garden() {
   const [started, start] = useState(false),
     [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false);
-  const [sound, audio] = useState(false),
+  const [sound, setSound] = useState(false),
     [night, setNight] = useState(false),
     [names, showNames] = useState(true);
   const [selection, select] = useState('about');
@@ -217,6 +240,20 @@ export default function Garden() {
   const walking = hud.mode === 'walk',
     afloat = hud.mode === 'boat';
   const Mode = iconFor[hud.mode];
+  const toggleAudio = () => {
+    const disable = () => {
+      game.audio?.dispose();
+      game.audio = null;
+      setSound(false);
+    };
+    if (game.audio) return disable();
+    try {
+      game.audio = ambience(game, disable);
+      setSound(!!game.audio);
+    } catch {
+      disable();
+    }
+  };
   const interact = () => {
     const p = nearby(s);
     if (!p) return;
@@ -311,7 +348,7 @@ export default function Garden() {
     else if (started) menu('pause');
   };
   trigger.current = (e, down) => {
-    if (e.metaKey || e.altKey || e.ctrlKey) return;
+    if (e.defaultPrevented || e.metaKey || e.altKey || e.ctrlKey) return;
     if (e.code === 'Escape' && down && !e.repeat) {
       back();
       return;
@@ -395,9 +432,9 @@ export default function Garden() {
     };
   }, [game, s]);
   useEffect(() => {
-    if (!sound || hidden || page) return;
-    return ambience(s);
-  }, [sound, hidden, page, s]);
+    game.audio?.sync(stopped || failed);
+  }, [game, sound, stopped, failed, night]);
+  useEffect(() => () => game.audio?.dispose(), [game]);
   const open = (e) => {
     const a = e.target.closest('a[href^="#"]');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -488,7 +525,7 @@ export default function Garden() {
         </div>
       )}
       {!page && !focus && !panel && !failed && (
-        <header className={night ? 'top night' : 'top'}>
+        <header className={`top${night ? ' night' : ''}${started ? '' : ' at-gate'}`}>
           <a href="#home" className="identity" aria-label="Afif Bin Akram, return to entrance">
             <span className="crest">
               <Leaf size={24} strokeWidth={1.4} />
@@ -512,16 +549,36 @@ export default function Garden() {
               <Sun aria-hidden="true" />
               <Moon aria-hidden="true" />
             </button>
-            <Control title={sound ? 'Mute garden' : 'Garden sounds'} onClick={() => audio(!sound)}>
+            <Control title={sound ? 'Mute garden' : 'Garden sounds'} onClick={toggleAudio}>
               {sound ? <Volume2 /> : <VolumeX />}
             </Control>
-            <Control title="Controls" onClick={() => menu('help')}>
-              <CircleHelp />
-            </Control>
-            {!failed && (
-              <button className="map-link" onClick={() => menu('map')}>
+            <Tooltip.Provider delayDuration={240}>
+              <ToolHint
+                className="circle"
+                label="Controls"
+                description="Learn how to walk, ride a bicycle and row the boat."
+                shortcut={ready && '?'}
+                onClick={() => menu('help')}
+              >
+                <CircleHelp />
+              </ToolHint>
+              <ToolHint
+                className="map-link"
+                label="Map"
+                description="Find projects, follow a route or go straight to a stop."
+                shortcut={ready && 'M'}
+                onClick={() => menu('map')}
+              >
                 <MapIcon size={18} /> Map
-              </button>
+              </ToolHint>
+            </Tooltip.Provider>
+            {!started && (
+              <a href="/portfolio/" className="pill portfolio-link" aria-label="View portfolio">
+                <span>
+                  <span className="view-label">View </span>portfolio
+                </span>
+                <ArrowRight aria-hidden="true" />
+              </a>
             )}
             <Control title="Menu" onClick={() => menu('menu')}>
               <AlignJustify />
@@ -549,9 +606,21 @@ export default function Garden() {
                   </button>
                 </div>
               )}
-              <a href="#projects">
-                View projects <ArrowRight size={16} />
-              </a>
+              <div className="quick-links">
+                <a href="#projects">
+                  <FolderOpen size={18} aria-hidden="true" />
+                  View projects
+                </a>
+                <a
+                  href={portfolioProfile.resume}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="View CV (opens in a new tab)"
+                >
+                  <FileText size={18} aria-hidden="true" />
+                  View CV
+                </a>
+              </div>
             </div>
           ) : focus ? (
             <div className="display">
@@ -694,6 +763,9 @@ export default function Garden() {
             {started ? 'Resume' : 'Back to the gate'}
           </button>
           <nav>{linkBar}</nav>
+          <a href="/portfolio/" className="ink-link">
+            View portfolio <ArrowRight />
+          </a>
           <button onClick={() => menu('map')}>
             <MapIcon />
             Garden map
@@ -706,7 +778,7 @@ export default function Garden() {
             <Leaf />
             Plant names · {names ? 'On' : 'Off'}
           </button>
-          <button onClick={() => audio(!sound)}>
+          <button onClick={toggleAudio}>
             <Volume2 />
             Garden sounds · {sound ? 'On' : 'Off'}
           </button>

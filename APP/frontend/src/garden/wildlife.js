@@ -269,6 +269,20 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
   }
 
   return {
+    nearbyPerch(x, z) {
+      let best = 38 ** 2;
+      let perch;
+      for (const route of localBirds) {
+        if (!route.leg || route.wait < 0.6 || route.kind === 'kingfisher') continue;
+        const p = route.leg.from;
+        const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+        if (d < best) {
+          best = d;
+          perch = p;
+        }
+      }
+      return perch;
+    },
     update(time, camera, dusk, reduced) {
       const delta = Math.min(0.12, Math.max(0, time - lastTime));
       lastTime = time;

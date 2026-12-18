@@ -11,8 +11,8 @@ import {
   RotateCcw,
   Send,
 } from 'lucide-react';
-import profile from '../data/profile.json';
-import experience from '../data/experiences.json';
+import profile from './data/profile.json';
+import experience from './data/experiences.json';
 import { exhibits, works, skills, portrait } from './collection';
 
 const palette = { 'Wild rose': '#8c3b4b', Iris: '#534779', Fern: '#315a45', Marigold: '#9c551c' };
@@ -464,7 +464,11 @@ export default function Portfolio({ page, failed, back, slide }) {
             </a>
           ))}
         </nav>
-        {!failed && (
+        {failed ? (
+          <a href="/portfolio/" className="ink-link">
+            View portfolio <ArrowRight />
+          </a>
+        ) : (
           <a href="#home" className="ink-link">
             <Leaf />
             Garden

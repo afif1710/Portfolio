@@ -3,8 +3,8 @@ import { groundSampler } from './meadow';
 import { createGazebos } from './gazebos';
 import { docks, height, layout, sights, stops } from './layout';
 import { captions, exhibits, portrait, skills } from './collection';
-import profile from '../data/profile.json';
-import experience from '../data/experiences.json';
+import profile from './data/profile.json';
+import experience from './data/experiences.json';
 
 // Render the same portfolio facts onto the timber displays visitors pass on the loop.
 function letterpress(c, id) {

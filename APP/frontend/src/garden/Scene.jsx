@@ -234,6 +234,7 @@ function World({ game }) {
     w.grounds.update(s.time, s, w.dim, camera, w.craft.impacts);
     w.ducks.update(s.time, s, game.reduced);
     w.wildlife.update(s.time, camera, w.grounds.dusk.value, game.reduced);
+    game.audio?.update(w);
     // Take ownership of the frame so the GPU never renders incomplete geometry.
     gl.render(scene, camera);
     if (++w.framesTotal === 2) game.ready();

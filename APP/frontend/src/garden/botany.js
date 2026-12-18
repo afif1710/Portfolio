@@ -1456,6 +1456,26 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
       };
     });
   }
+  // Contact uses the planted stems, independent of labels and visual detail.
+  function brushAt(x, z, radius) {
+    let closest;
+    let best = radius * radius;
+    for (let i = Math.floor((x - radius) / BIN); i <= Math.floor((x + radius) / BIN); i++) {
+      for (let j = Math.floor((z - radius) / BIN); j <= Math.floor((z + radius) / BIN); j++) {
+        const cell = bins.get(binKey(i, j));
+        if (!cell) continue;
+        for (const stem of cell) {
+          if (stem.id === 3 || floating(stem.id)) continue;
+          const d = (stem.x - x) ** 2 + (stem.z - z) ** 2;
+          if (d < best) {
+            closest = stem;
+            best = d;
+          }
+        }
+      }
+    }
+    return closest;
+  }
   function nearbyLabels(x, z) {
     const result = [];
     const cx = Math.floor(x / BIN),
@@ -1509,5 +1529,5 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
     group.clear();
     bins.clear();
   }
-  return { labels, nearbyLabels, flowerHeads, ready, update, shadeGround, dispose };
+  return { labels, nearbyLabels, brushAt, flowerHeads, ready, update, shadeGround, dispose };
 }
