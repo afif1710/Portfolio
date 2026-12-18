@@ -1,5 +1,6 @@
 import { detailLevel, upload, samplePigmentAtlas, viewSlope } from './foliage';
 import { surfaceGLSL } from './waves';
+import textures from './data/textures.json';
 const ASSETS = '/garden/botany/';
 const TAU = Math.PI * 2;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
@@ -1368,7 +1369,6 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
   group.name = 'Garden planting';
   scene.add(group);
   const clock = { value: 0 };
-  const { bins, labels } = plantGarden(layout, trunks, lanterns);
   const compact =
     typeof matchMedia !== 'undefined' && matchMedia('(max-width: 780px), (pointer: coarse)').matches;
   const loader = new THREE.TextureLoader();
@@ -1394,7 +1394,7 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
   }
   const ready = Promise.all([
     texture('botanical.webp'),
-    texture('borders.webp?v=pigment-1'),
+    texture(textures.borders),
     texture('shrub.webp'),
     models('undergrowth.bin'),
     models('shrub.bin'),
@@ -1409,6 +1409,7 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
     batches = makeBatches(THREE, group, shapes, detail, distance, shrub, clock, compact);
     batches.paint(bins, x, z, yaw);
   });
+  const { bins, labels } = plantGarden(layout, trunks, lanterns);
   let lastSlope = Infinity;
   function update(time, player, camera) {
     clock.value = time;

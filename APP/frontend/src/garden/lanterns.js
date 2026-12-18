@@ -19,7 +19,7 @@ export function linePaths(scene, structures, trunks) {
     if (lamps.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 5.4 ** 2)) return false;
     const y = height(x, z);
     positions.push(new T.Matrix4().makeTranslation(x, y, z));
-    structures.colliders.push({ x, z, r: 0.13 });
+    structures.colliders.push({ x, z, r: 0.13, material: 'metal' });
     lamps.push({ x, y: y + 1.68, z, size: 0.29, reach: 9.6, range: 182 });
     return true;
   }

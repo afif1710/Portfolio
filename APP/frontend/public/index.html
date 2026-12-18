@@ -13,5 +13,17 @@
 <body>
     <noscript>Enable JavaScript to explore Afif’s work, or <a href="/cv/AfifBinAkram.pdf">download his résumé</a>.</noscript>
     <div id="root"></div>
+    <!-- Queue the world after the header's script and styles, before React mounts. -->
+    <% const textures = htmlWebpackPlugin.options.textures;
+       const scene = compilation.namedChunkGroups.get('garden-scene');
+       for (const file of scene.getFiles().filter(name => name.endsWith('.js'))) { %>
+    <link rel="preload" href="%PUBLIC_URL%/<%= file %>" as="script" />
+    <% } %>
+    <link rel="preload" href="%PUBLIC_URL%/garden/botany/<%= textures.borders %>" as="image" crossorigin="anonymous" fetchpriority="low" />
+    <link rel="preload" href="%PUBLIC_URL%/garden/trees/<%= textures.grove %>" as="image" crossorigin="anonymous" fetchpriority="low" />
+    <link rel="preload" href="%PUBLIC_URL%/garden/trees/<%= textures.branches %>" as="image" crossorigin="anonymous" fetchpriority="low" />
+    <% for (const name of textures.surfaces) { %>
+    <link rel="preload" href="%PUBLIC_URL%/garden/grounds/<%= name %>.webp" as="image" crossorigin="anonymous" fetchpriority="low" />
+    <% } %>
 </body>
 </html>

@@ -1,7 +1,6 @@
-import React, { Suspense, useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import * as T from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei/core/Texture';
 import { createEvening } from './night';
 import { linePaths } from './lanterns';
 import { woodedHills } from './hills';
@@ -12,12 +11,11 @@ import { createBotany } from './botany';
 import { createMeadow } from './meadow';
 import { createCraft } from './craft';
 import { createCollision } from './collision';
-import { makeGrounds, surfaceFiles, surfaceMaterials } from './grounds';
+import { makeGrounds, surfaceMaterials } from './grounds';
 import { makeStructures } from './structures';
 import { clamp, height, layout, walkingHeight } from './layout';
-import { damp, instrument, step } from './motion';
+import { damp, impactMotion, instrument, step } from './motion';
 
-const files = surfaceFiles.map((name) => '/garden/grounds/' + name + '.webp');
 function closestLabel(trees, flowers, s, camera, vec, previous) {
   let best = Infinity,
     plant;
@@ -42,14 +40,21 @@ function closestLabel(trees, flowers, s, camera, vec, previous) {
 
 function World({ game }) {
   const { scene, gl, camera, setDpr } = useThree();
-  const images = useTexture(files);
   const world = useRef(null);
   useEffect(() => {
     const compact = window.matchMedia('(pointer: coarse), (max-width: 780px)').matches;
     gl.toneMapping = T.ACESFilmicToneMapping;
-    const materials = surfaceMaterials(images),
+    // TextureLoader returns stable handles immediately. Configure them before
+    // their first GPU upload and build geometry while the images are in flight.
+    const manager = new T.LoadingManager();
+    const textures = new Promise((resolve, reject) => {
+      manager.onLoad = resolve;
+      manager.onError = (url) => reject(new Error('Could not load ' + url));
+    });
+    const loader = new T.TextureLoader(manager);
+    const materials = surfaceMaterials(loader),
       grounds = makeGrounds(scene, materials, gl);
-    const trees = createTrees(T, scene, layout, compact);
+    const trees = createTrees(T, scene, layout, compact, loader);
     woodedHills(scene, trees.grove, materials.maps.lawn, grounds.dusk);
     trees.shadeGround(grounds.field);
     const structures = makeStructures(scene, materials, grounds.field);
@@ -75,23 +80,18 @@ function World({ game }) {
     };
     let gone = false,
       lighting,
-      wildlife,
-      collision;
-    const physics = createCollision([...trees.colliders, ...structures.colliders]).then((engine) => {
-      if (gone) engine.dispose();
-      else {
-        collision = engine;
-        game.clear = engine.clear;
-      }
-    });
-    Promise.all([trees.ready, flowers.ready, physics])
+      wildlife;
+    const collision = createCollision([...trees.colliders, ...structures.colliders]);
+    game.clear = collision.clear;
+    // Signs are generated locally and can upload while the images decode.
+    structures.prepareSigns(gl);
+    Promise.all([textures, flowers.ready])
       .then(() => {
         if (gone) return;
         wildlife = createWildlife(scene, trees, flowers, compact, structures.feeders);
         trees.bakeShade(gl);
         lighting = createEvening(scene, grounds, structures);
         lighting.update(game.night, game.reduced, 1.2);
-        structures.prepareSigns(gl);
         // Prepare offscreen materials too. Otherwise the first turn toward
         // a display, the bicycle or the opposite bank can stall mid-stroke.
         grounds.prepareMirror();
@@ -130,7 +130,7 @@ function World({ game }) {
       el.removeEventListener('webglcontextlost', lost);
       world.current = null;
       game.pick = null;
-      collision?.dispose();
+      game.clear = null;
       lighting?.dispose();
       wildlife?.dispose();
       ducks.dispose();
@@ -142,8 +142,6 @@ function World({ game }) {
       });
       scene.clear();
     };
-    // useTexture returns a new array containing the same cached texture references.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, gl, scene, camera]);
   useFrame((state, delta) => {
     const w = world.current;
@@ -202,7 +200,8 @@ function World({ game }) {
     let pitch = game.intro
       ? 0.085
       : (boat || bike ? -0.12 : -0.077) + w.pitch + (boat || s.seated ? 0 : clamp(hill, -0.18, 0.18) * 0.65);
-    let yaw = s.yaw + w.look;
+    const deflection = bike && moving ? s.deflection : 0;
+    let yaw = s.yaw + w.look + deflection;
     if (s.focus) {
       const p = s.focus;
       w.focus = game.reduced ? 1 : damp(w.focus, 1, 6, dt);
@@ -223,11 +222,17 @@ function World({ game }) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    camera.rotation.set(pitch, -yaw, bike && moving ? (-s.steer * 0.062 * s.speed) / 6 : 0, 'YXZ');
+    const compression = bike && moving ? impactMotion(s) : 0;
+    camera.rotation.set(
+      pitch - compression * 0.035,
+      -yaw,
+      bike && moving ? (-s.steer * 0.062 * s.speed) / 6 : 0,
+      'YXZ',
+    );
     w.trees.update(s.time, s, camera);
     w.flowers.update(s.time, s, camera);
     w.meadow.update(s.time, camera);
-    w.craft.update(s.time, s, camera);
+    w.craft.update(s.time, s, camera, compression, deflection);
     w.structures.update(s);
     w.updateLights(s, camera);
     w.lighting.update(game.night, game.reduced, Math.min(delta, 0.1));
@@ -309,9 +314,7 @@ function Scene({ game, paused }) {
       dpr={game.resolution || 1}
       camera={{ fov: 61, near: 0.035, far: 1550, position: [0, 3.4, 125] }}
     >
-      <Suspense fallback={null}>
-        <World game={game} />
-      </Suspense>
+      <World game={game} />
     </Canvas>
   );
 }

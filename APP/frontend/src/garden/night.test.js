@@ -47,6 +47,7 @@ test('lamps have finite reach, correct elevation and inward light directions', (
 
 function sample() {
   const scene = new T.Scene();
+  scene.environment = new T.Texture();
   scene.fog = new T.FogExp2(0xb4cfd6, 0.00362);
   const grounds = {
     moon: { value: new T.Vector3(0, 1, 0) },
@@ -86,6 +87,9 @@ test('reduced motion changes the lighting in one frame', () => {
   expect(screen.material.color.r).toBeGreaterThan(0.6);
   lighting.update(false, true, 0.016);
   expect(grounds.dusk.value).toBe(0);
-  expect(scene.children.every((o) => !o.visible)).toBe(true);
+  const visible = scene.children.filter((o) => o.visible);
+  expect(visible).toHaveLength(1);
+  expect(visible[0].material.uniforms.clouds.value).toBe(scene.environment);
+  expect(visible[0].layers.isEnabled(1)).toBe(true);
   lighting.dispose();
 });

@@ -1,5 +1,6 @@
 import { clamp, layout, onTerrace, shoreDistance } from './layout';
 import clips from './soundClips.json';
+import { impactBuffer } from './impact';
 
 const between = (min, max) => min + Math.random() * (max - min);
 function panTo(s, x, z) {
@@ -15,6 +16,7 @@ export function movementSounds(play, loop) {
   let x,
     z,
     mode,
+    lastImpact,
     foot = 1,
     stride = 0,
     brush = 0;
@@ -27,6 +29,15 @@ export function movementSounds(play, loop) {
       boat = s.mode === 'boat';
     const moved = Math.hypot(s.x - x, s.z - z);
     const speed = Math.abs(s.speed);
+    if (bike && s.impact && s.impact !== lastImpact) {
+      lastImpact = s.impact;
+      if (s.time - lastImpact.time < 0.18) {
+        const { material, force, side } = lastImpact;
+        const pan = 0.55 * side;
+        play('hit-' + material, 0.09 + 0.46 * force, pan, between(0.95, 1.04));
+        if (force > 0.28) play('stand', 0.12 * force, pan, between(0.81, 0.93));
+      }
+    }
     const moving = moved > 0.001 && moved < 1.6 && mode === s.mode && !s.seated && !s.focus;
     if (mode && mode !== s.mode && !boat && mode !== 'boat' && moved < 3 && !s.seated) {
       play('stand', 0.095, bike ? 0.22 : -0.22, bike ? 1 : 0.86);
@@ -99,8 +110,23 @@ export function movementSounds(play, loop) {
 
 const beds = ['canopy', 'evening', 'shore', 'tyres', 'gears'];
 
-// Called directly by the sound button so mobile browsers can unlock audio.
-// Nothing is requested, decoded or scheduled while sound is opted out.
+const preference = 'garden.sound';
+export function soundEnabled() {
+  try {
+    return window.localStorage.getItem(preference) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function rememberSound(enabled) {
+  try {
+    window.localStorage.setItem(preference, enabled ? 'on' : 'off');
+  } catch {
+    // The in-memory switch still works when storage is blocked.
+  }
+}
+
 export function ambience(game, unavailable) {
   const Context = window.AudioContext || window.webkitAudioContext;
   if (!Context) return null;
@@ -110,19 +136,14 @@ export function ambience(game, unavailable) {
   master.gain.value = 0;
   master.connect(ctx.destination);
   const layers = {};
+  const impacts = {};
   const previous = {};
   const accents = new Set();
   let details,
-    quiet = false,
+    quiet = true,
+    loading = false,
     suspension,
     nextUpdate = 0;
-  const resume = () => {
-    if (ctx.state !== 'running')
-      ctx.resume().catch(() => {
-        if (!abort.signal.aborted) unavailable();
-      });
-  };
-  resume();
 
   function loop(name, volume, rate = 1) {
     const layer = layers[name];
@@ -163,20 +184,49 @@ export function ambience(game, unavailable) {
     source.start(0, between(source.loopStart, source.loopEnd));
     daylight();
   }
-  Promise.allSettled(['details', ...beds].map(load)).then((results) => {
-    if (!abort.signal.aborted && results.every((r) => r.status === 'rejected')) unavailable();
-  });
+  // Some browsers start Web Audio suspended. Resume inside a real user
+  // gesture, including touch and keyboard entry, without requiring unmute.
+  const gestures = ['pointerup', 'keydown', 'click'];
+  function stopListening() {
+    for (const event of gestures) window.removeEventListener(event, resume, true);
+  }
+  function startLayers() {
+    if (quiet || abort.signal.aborted || ctx.state !== 'running') return;
+    stopListening();
+    if (loading) return;
+    loading = true;
+    Promise.allSettled(['details', ...beds].map(load)).then((results) => {
+      if (!abort.signal.aborted && results.every((r) => r.status === 'rejected')) unavailable();
+    });
+  }
+  function resume() {
+    if (quiet || abort.signal.aborted) return;
+    if (ctx.state === 'running') return startLayers();
+    for (const event of gestures) window.addEventListener(event, resume, true);
+    ctx.resume().then(startLayers, (error) => {
+      if (!abort.signal.aborted && error.name !== 'NotAllowedError') unavailable();
+    });
+  }
+  ctx.onstatechange = startLayers;
 
   function play(name, volume, pan, rate) {
-    if (!details) return;
-    const bank = clips[name];
-    let index = Math.floor(Math.random() * bank.length);
-    if (previous[name] === index) index = (index + 1) % bank.length;
-    previous[name] = index;
-    const [offset, length] = bank[index];
+    let buffer = details,
+      offset = 0,
+      length;
+    if (name.startsWith('hit-')) {
+      buffer = impacts[name] ||= impactBuffer(ctx, name.slice(4));
+      length = buffer.duration;
+    } else {
+      if (!details) return;
+      const bank = clips[name];
+      let index = Math.floor(Math.random() * bank.length);
+      if (previous[name] === index) index = (index + 1) % bank.length;
+      previous[name] = index;
+      [offset, length] = bank[index];
+    }
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
-    source.buffer = details;
+    source.buffer = buffer;
     source.playbackRate.value = rate;
     gain.gain.value = volume * between(0.9, 1.04);
     source.connect(gain);
@@ -220,6 +270,8 @@ export function ambience(game, unavailable) {
     },
     dispose() {
       quiet = true;
+      stopListening();
+      ctx.onstatechange = null;
       abort.abort();
       clearTimeout(suspension);
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.012);

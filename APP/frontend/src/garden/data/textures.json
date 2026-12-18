@@ -1,0 +1,21 @@
+{
+  "surfaces": [
+    "daylight",
+    "lawn",
+    "lawn-n",
+    "soil",
+    "path",
+    "path-n",
+    "gravel",
+    "gravel-n",
+    "stone",
+    "stone-n",
+    "oak",
+    "oak-n",
+    "rock",
+    "sandstone"
+  ],
+  "borders": "borders.webp?v=pigment-1",
+  "grove": "grove.webp?v=pigment-1",
+  "branches": "branches.webp"
+}

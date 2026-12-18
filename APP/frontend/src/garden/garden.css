@@ -796,6 +796,7 @@ kbd {
   }
 }
 @media (max-width: 780px) {
+  .at-gate .crest,
   .at-gate .tools > .circle:not(:last-child) {
     display: none;
   }
@@ -981,21 +982,21 @@ kbd {
   }
 }
 @media (max-width: 480px) {
-  .at-gate .time-switch {
+  .time-switch {
     width: 40px;
     height: 40px;
     margin-right: 0;
     background: #ffe5ab;
   }
-  .at-gate .time-switch[aria-checked='true'] {
+  .time-switch[aria-checked='true'] {
     background: #e5edff;
   }
-  .at-gate .time-switch::before,
-  .at-gate .time-switch[aria-checked='false'] svg:last-child,
-  .at-gate .time-switch[aria-checked='true'] svg:first-child {
+  .time-switch::before,
+  .time-switch[aria-checked='false'] svg:last-child,
+  .time-switch[aria-checked='true'] svg:first-child {
     display: none;
   }
-  .at-gate .time-switch svg {
+  .time-switch svg {
     padding: 4px;
   }
   .portfolio-link .view-label {
@@ -1021,7 +1022,7 @@ kbd {
   }
 }
 @media (max-width: 359px) {
-  .at-gate .identity small {
+  .identity small {
     display: none;
   }
 }
@@ -1049,6 +1050,31 @@ kbd {
 @media (max-width: 330px) {
   .top {
     padding-inline: 10px;
+  }
+}
+/* Keep mute within reach even when the rest of the controls move into Menu. */
+@media (min-width: 580px), (min-height: 551px) {
+  .top .tools > .circle.sound-toggle {
+    display: inline-flex;
+  }
+}
+@media (max-width: 579px) and (min-height: 551px) {
+  .top.at-gate .sound-toggle {
+    position: absolute;
+    top: calc(68px + env(safe-area-inset-top));
+    right: var(--pad);
+    width: 42px;
+    height: 42px;
+    background: #10271edb;
+    border: 1px solid #fff6;
+  }
+}
+@media (max-width: 430px) {
+  .top:not(.at-gate) .tools .map-link {
+    gap: 0;
+    width: 40px;
+    padding-inline: 0;
+    font-size: 0;
   }
 }
 /* Keep the boarding action between the thumbs when a phone is rotated.
