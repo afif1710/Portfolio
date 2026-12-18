@@ -1,0 +1,162 @@
+import * as T from 'three';
+import { bakeLamps, halos } from './lanterns';
+
+// Sample the garden's cloud panorama in the same orientation as the day sky.
+// Only sky pixels pass the depth test. The mirror camera sees the same moon.
+function eveningSky(scene, dusk, moon) {
+  const sky = new T.Mesh(
+    new T.BoxGeometry(2, 2, 2),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      transparent: true,
+      uniforms: { clouds: { value: scene.background }, dusk, moon },
+      vertexShader: `
+      varying vec3 ray;
+      void main(){
+        ray=position;
+        vec4 clip=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+        gl_Position=clip.xyww;
+      }`,
+      fragmentShader: `
+      varying vec3 ray;
+      uniform float dusk;
+      uniform vec3 moon;
+      uniform sampler2D clouds;
+      // A stable stereographic projection avoids seams at the zenith.
+      float stars(vec3 d){
+        vec2 p=141.*d.xz/(1.+max(0.,d.y));
+        vec3 seed=fract(floor(p).xyx*vec3(.1031,.1030,.0973));
+        seed+=dot(seed,seed.yzx+33.33);
+        seed=fract((seed.xxy+seed.yzz)*seed.zyx);
+        vec2 offset=fract(p)-.17-.66*seed.xy;
+        float size=clamp(length(fwidth(p))*.42,.045,.23);
+        float r=dot(offset,offset)/(size*size);
+        return smoothstep(.84,1.,seed.z)*(.46*exp(-r)+.033*exp(-r*.11));
+      }
+      void main(){
+        vec3 d=normalize(ray);
+        vec2 uv=vec2(fract((atan(d.z,d.x)+2.12)*.15915494+.5),asin(clamp(d.y,-1.,1.))*.31830989+.5);
+        vec3 day=texture2D(clouds,uv).rgb;
+        float mist=smoothstep(.28,.94,day.r)*smoothstep(.07,.27,d.y);
+        float elevation=clamp(d.y,0.,1.);
+        vec3 air=mix(vec3(.005,.012,.045),vec3(.067,.123,.206),exp(-5.6*elevation));
+        float dist=length(d-moon);
+        float halo=.16*exp(-dist*6.)+.58*exp(-dist*30.);
+        vec3 colour=air+vec3(.43,.65,1.)*halo;
+        colour+=mix(vec3(.058,.081,.125),vec3(.195,.235,.29),exp(-dist*4.))*mist;
+        colour+=vec3(.76,.86,1.)*stars(d)*smoothstep(.11,.39,d.y)*(1.-mist*.94);
+        vec2 q=(d.xy-moon.xy)/.023;
+        float disc=1.-smoothstep(.0216,.0235,dist);
+        float seas=sin(6.*q.x+sin(7.*q.y))*sin(4.*q.y-q.x*3.)+.26*sin(q.x*24.+q.y*16.);
+        colour=mix(colour,vec3(1.45,1.73,1.96)*(1.+.36*seas-.35*mist),disc);
+        gl_FragColor=vec4(colour,dusk);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    }),
+  );
+  sky.renderOrder = -10;
+  sky.frustumCulled = false;
+  sky.layers.enable(1);
+  scene.add(sky);
+  return sky;
+}
+
+// Run after wind, leaf transmission and the sun shadow bake. Apply light
+// before tone mapping so reflection targets retain linear, unclipped energy.
+function shadeMaterial(material, { dusk, lampMap, bow }) {
+  const compile = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  const emission = material.userData.lantern;
+  const sign = !!material.emissiveMap;
+  const diffuse = material.isMeshBasicMaterial;
+  material.customProgramCacheKey = () => key + (emission ? '-flame' : sign ? '-sign' : '-lamps');
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer);
+    shader.uniforms.dusk = dusk;
+    shader.uniforms.lampMap = lampMap;
+    shader.uniforms.bowLight = bow;
+    shader.vertexShader =
+      'varying vec3 gardenPosition;\n' +
+      shader.vertexShader.replace(
+        '#include <worldpos_vertex>',
+        `
+        vec4 gardenPoint=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          gardenPoint=instanceMatrix*gardenPoint;
+        #endif
+        gardenPosition=(modelMatrix*gardenPoint).xyz;
+        #include <worldpos_vertex>`,
+      );
+    let illuminated = `
+      vec4 pool=texture2D(lampMap,.5+gardenPosition.xz/vec2(768.,576.));
+      float elevation=pool.g*16.-gardenPosition.y;
+      float power=pool.r*(1.-smoothstep(1.6,6.5,abs(elevation)));
+      ${
+        diffuse
+          ? ''
+          : `
+        vec3 toward=normalize(vec3(pool.b-.5,elevation*.21+.01,pool.a-.5));
+        vec3 surfaceNormal=inverseTransformDirection(normal,viewMatrix);
+        power*=.46+.69*max(0.,dot(surfaceNormal,toward));
+      `
+      }
+      vec3 toBow=bowLight-gardenPosition;
+      float deck=dot(toBow,toBow);
+      power+=.29*max(0.,1.-deck/10.)/(1.+deck*4.6);
+      vec3 base=outgoingLight;
+      float value=dot(base,vec3(.26,.61,.13));
+      vec3 moonlit=mix(base,vec3(value),.36)*vec3(.066,.124,.236);
+      moonlit+=vec3(.002,.004,.008)+diffuseColor.rgb*vec3(.012,.021,.04);
+      vec3 warm=vec3(1.56,.79,.30)*(diffuseColor.rgb*.79+base*.49+.007)*power;
+      #ifdef STANDARD
+        warm*=1.-.63*metalness;
+      #endif
+      outgoingLight=mix(base,moonlit+warm,dusk);
+    `;
+    if (emission) illuminated = 'outgoingLight=mix(outgoingLight,vec3(6.,2.45,.58),dusk);';
+    if (sign) illuminated = 'outgoingLight=mix(outgoingLight,diffuseColor.rgb*vec3(.81,.66,.42),dusk);';
+    shader.fragmentShader =
+      'varying vec3 gardenPosition; uniform float dusk; uniform sampler2D lampMap; uniform vec3 bowLight;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        if(dusk>0.){ ${illuminated} }
+        #include <opaque_fragment>`,
+      );
+  };
+}
+
+export function createEvening(scene, grounds, structures) {
+  const { dusk, moon, lampMap } = grounds;
+  lampMap.value = bakeLamps(structures.lanterns);
+  const sky = eveningSky(scene, dusk, moon);
+  const glow = halos(scene, structures.lanterns, dusk);
+  const day = scene.fog.color.clone(),
+    night = new T.Color(0x253d5c);
+  const receivers = new Set();
+  scene.traverse(({ material: m }) => {
+    if (m?.toneMapped && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshBasicMaterial))
+      receivers.add(m);
+  });
+  receivers.forEach((m) => shadeMaterial(m, grounds));
+  let phase = 0;
+  sky.visible = glow.visible = false;
+  return {
+    update(enabled, reduced, dt) {
+      const target = enabled ? 1 : 0;
+      if (phase === target) return;
+      phase = reduced ? target : T.MathUtils.clamp(phase + (enabled ? dt : -dt) / 1.15, 0, 1);
+      const t = phase * phase * (3 - 2 * phase);
+      dusk.value = t;
+      sky.visible = glow.visible = t > 0;
+      scene.fog.color.lerpColors(day, night, t);
+      for (const { screen } of structures.displays) screen.material.color.setScalar(1 - 0.29 * t);
+      grounds.refresh();
+    },
+    dispose() {
+      lampMap.value.dispose();
+    },
+  };
+}

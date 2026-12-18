@@ -47,6 +47,25 @@ const webpackConfig = {
       '@': path.resolve(__dirname, 'src'),
     },
     configure: (webpackConfig) => {
+      // Serve two independent documents so the original portfolio never loads
+      // the garden renderer, input handlers or full-screen styles.
+      const gardenPage = webpackConfig.plugins.find(
+        (plugin) => plugin.constructor.name === "HtmlWebpackPlugin"
+      );
+      webpackConfig.entry = {
+        main: path.resolve(__dirname, "src/garden/index.js"),
+        portfolio: webpackConfig.entry,
+      };
+      if (isDevServer) webpackConfig.output.filename = "static/js/[name].js";
+      gardenPage.options.chunks = ["main"];
+      webpackConfig.plugins.push(
+        new gardenPage.constructor({
+          ...gardenPage.userOptions,
+          filename: "portfolio/index.html",
+          template: path.resolve(__dirname, "src/portfolio.html"),
+          chunks: ["portfolio"],
+        })
+      );
 
       // Add ignored patterns to reduce watched directories
         webpackConfig.watchOptions = {

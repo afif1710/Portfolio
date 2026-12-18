@@ -1,0 +1,25 @@
+/* Latin faces from Fontsource 5.3.1. Each family's OFL is alongside the font files. */
+@font-face {
+  font-family: 'DM Sans';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./dm-sans.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./space-grotesk.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('./space-mono.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Mono';
+  font-weight: 700;
+  font-display: swap;
+  src: url('./space-mono-bold.woff2') format('woff2');
+}
