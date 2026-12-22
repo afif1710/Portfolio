@@ -3,6 +3,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { clamp, height, layout, shoreDistance } from './layout';
 import { rippleSlopes, waterShader } from './pond';
 import { viewSlope, upload } from './foliage';
+import { morning } from './sunlight';
 import textures from './data/textures.json';
 
 export function surfaceMaterials(loader) {
@@ -47,9 +48,12 @@ export function surfaceMaterials(loader) {
         vec3 blade=texture2D(map,p/2.6).rgb;
         vec3 variation=texture2D(map,(p.yx+8.)/17.).rgb;
         vec3 bump=texture2D(blades,p/2.6).rgb-.5;
-        float sweep=sin(p.x*.34+p.y*.27+variation.r*4.)*sin(p.x*.22-p.y*.13);
-        float wear=clamp(.79+variation.g*1.22+.18*sweep+dot(bump.xy,vec2(-.54,.47)),.50,1.48);
-        vec3 field=blade*mix(vec3(.215,.59,.49),vec3(.49,.83,.59),clamp(.37+variation.g*1.8+sweep*.33,0.,1.))*wear;
+        // Keep texture on distant grass once fine detail has mip-filtered away.
+        vec2 swath=mat2(.81,-.59,.59,.81)*p;
+        vec3 tuft=texture2D(map,swath*.13+variation.rg*.41).rgb;
+        float sweep=clamp(4.5*(tuft.r-variation.g)+.3,-1.,1.);
+        float wear=clamp(.70+variation.g*1.05+.22*sweep+dot(bump.xy,vec2(-.54,.47)),.45,1.45);
+        vec3 field=mix(blade,tuft,.28)*mix(vec3(.17,.44,.42),vec3(.42,.74,.47),clamp(.31+variation.g*1.72+sweep*.4,0.,1.))*wear;
         // Accumulated shade and root density break up the lawn under beds.
         vec3 soil=texture2D(earth,p*.57+variation.rg*.042).rgb;
         float roots=1.-smoothstep(.23,.68,vColor.g+.19*(blade.r-.18));
@@ -65,7 +69,7 @@ export function surfaceMaterials(loader) {
       );
   };
   const brick = surface('path', 0xffebd5, 0.76);
-  const gravel = surface('gravel', 0xb4a688);
+  const gravel = surface('gravel', 0x998a79);
   for (const mat of [brick, gravel]) {
     // Centimetre-scale dirt, lichen and aggregate on the shoulders.
     mat.onBeforeCompile = (shader) => {
@@ -81,9 +85,9 @@ export function surfaceMaterials(loader) {
           #include <map_fragment>
           vec3 grit=texture2D(edgeSoil,vMapUv*.83).rgb;
           float roughnessMask=texture2D(edgeSoil,vMapUv*.13).g;
-          float age=smoothstep(.76,1.08,shoulder+.24*grit.r+.43*roughnessMask);
+          float age=smoothstep(.68,1.07,shoulder+.31*grit.r+.52*roughnessMask);
           diffuseColor.rgb*=.84+roughnessMask*1.37+.5*grit.r;
-          diffuseColor.rgb=mix(diffuseColor.rgb,grit*vec3(1.15,1.32,.87),age*.46);
+          diffuseColor.rgb=mix(diffuseColor.rgb,grit*vec3(.93,1.23,.79),age*.69);
         `,
         );
     };
@@ -391,9 +395,9 @@ export function makeGrounds(scene, mat, gl) {
   scene.environment = sky;
   scene.environmentIntensity = 0.38;
   scene.environmentRotation.y = 2.12;
-  scene.fog = new T.FogExp2(0x9cbfba, 0.0031);
-  const ambience = new T.HemisphereLight(0xeaf6ff, 0xb9b591, 1.58);
-  const sun = new T.DirectionalLight(0xffecd0, 3.32);
+  scene.fog = new T.FogExp2(0xb0c2bf, 0.003);
+  const ambience = new T.HemisphereLight(0xdbeaff, 0x998262, 1.39);
+  const sun = new T.DirectionalLight(0xffe2b2, 4.65);
   sun.castShadow = true;
   const mobile = gl.domElement.clientWidth < 780 || window.matchMedia('(pointer:coarse)').matches;
   sun.shadow.mapSize.setScalar(mobile ? 1024 : 1536);
@@ -475,12 +479,12 @@ export function makeGrounds(scene, mat, gl) {
     refresh() {
       moveCamera = true;
     },
-    prepareMirror() {
+    prepareMirror(group) {
       if (!supported) return;
       // The mirror renders linear colour, so it has its own set of shader
       // programs. Collect references without reparenting any scene objects.
       const reflected = new T.Group();
-      scene.traverse((object) => {
+      group.traverse((object) => {
         if (object.isMesh && object.layers.test(water.camera.layers)) reflected.children.push(object);
       });
       const target = gl.getRenderTarget();
@@ -536,7 +540,7 @@ export function makeGrounds(scene, mat, gl) {
         sun.target.position.z !== dz
       ) {
         sun.target.position.set(dx, 0, dz);
-        sun.position.set(dx - 50, 65, dz - 35);
+        sun.position.copy(sun.target.position).add(morning);
         gl.shadowMap.needsUpdate = true;
         lastShadow = time;
       }

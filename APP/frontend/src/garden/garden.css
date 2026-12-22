@@ -87,7 +87,6 @@ a,
 .ink-link,
 .tabs,
 .plant,
-.loading,
 .toast {
   display: inline-flex;
   align-items: center;
@@ -107,7 +106,8 @@ a,
   background: #1d392c center/cover no-repeat;
 }
 .world {
-  background: linear-gradient(#4e734d, #112718);
+  /* Keep the gate behind the WebGL canvas while the first frame is composited. */
+  background: inherit;
   opacity: 0;
   transition: opacity 0.65s;
   touch-action: none;
@@ -416,7 +416,8 @@ a,
   width: 17px;
   height: 17px;
 }
-.arrival .pill svg {
+.arrival .pill svg,
+.arrival .pill .preparing {
   width: 24px;
   height: 24px;
 }
@@ -476,15 +477,22 @@ a,
     border-color: #ffe3aa;
   }
 }
-.loading {
-  padding: 15px 25px;
-  font-size: 16px;
+.arrival .actions {
+  position: relative;
 }
-.loading i {
-  width: 21px;
-  height: 21px;
-  border: 2px solid #fff6;
-  border-top-color: white;
+.entry-status {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  color: #fffdf3;
+  background: #102b21e0;
+  padding: 7px 15px;
+  border-radius: 100px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.arrival .pill .preparing {
+  border: 2px solid currentColor;
+  border-right-color: transparent;
   border-radius: 50%;
   animation: rotate 1s linear infinite;
 }
@@ -857,8 +865,10 @@ kbd {
     font-size: 14px;
     gap: 7px;
   }
-  .arrival .pill svg {
+  .arrival .pill svg,
+  .arrival .pill .preparing {
     width: 19px;
+    height: 19px;
   }
   .instruments,
   .mini {

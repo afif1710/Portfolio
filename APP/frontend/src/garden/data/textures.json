@@ -15,7 +15,8 @@
     "rock",
     "sandstone"
   ],
-  "borders": "borders.webp?v=pigment-1",
-  "grove": "grove.webp?v=pigment-1",
-  "branches": "branches.webp"
+  "borders": "borders.webp?v=venation-1",
+  "botanical": "botanical.webp?v=venation-1",
+  "grove": "grove.webp?v=groves-5",
+  "branches": "branches.webp?v=groves-5"
 }

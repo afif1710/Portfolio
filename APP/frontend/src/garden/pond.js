@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { clamp } from './layout';
 import { surfaceGLSL } from './waves';
+import { sunGLSL } from './sunlight';
 
 // Tileable slopes of short wind-driven waves. Integer frequencies make
 // the four edges match, even in the small mip levels near the horizon.
@@ -148,8 +149,8 @@ export const waterShader = {
       // Browsers without floating-point render targets still reflect the sky.
       image=mix(sky,image,reflection);
       vec3 reflected=reflect(-v,n);
-      float shine=max(dot(reflected,normalize(vec3(-.77,1.,-.54))),0.);
-      float spec=pow(shine,670.)*3.8+pow(shine,55.)*.22;
+      float shine=max(dot(reflected,${sunGLSL}),0.);
+      float spec=pow(shine,840.)*6.9+pow(shine,46.)*.31;
 
       vec3 depthTint=mix(vec3(.078,.161,.094),vec3(.008,.062,.061),deep);
       depthTint*=mix(vec3(1.),vec3(.074,.145,.3),dusk);

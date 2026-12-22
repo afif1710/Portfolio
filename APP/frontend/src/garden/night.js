@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { bakeLamps, halos } from './lanterns';
+import { sunGLSL } from './sunlight';
 
 // Sample the full panorama directly for both cameras. Using it as a Three
 // background would also build six 1792px cube faces just to draw the sky.
@@ -39,7 +40,11 @@ function gardenSky(scene, dusk, moon) {
         vec3 day=texture2D(clouds,uv).rgb;
         // Match the original sRGB background and fade in output space,
         // including when the pond mirror renders to its linear target.
-        vec4 daylight=linearToOutputTexel(vec4(day*1.13,1.));
+        float facing=max(dot(d,${sunGLSL}),0.);
+        float horizon=exp(-4.3*max(0.,d.y));
+        vec3 light=mix(day*vec3(.77,.92,1.08),vec3(.84,.86,.83),horizon*.78);
+        light+=vec3(1.,.72,.38)*(.23*pow(facing,7.)+1.48*pow(facing,105.)+6.*pow(facing,3100.));
+        vec4 daylight=linearToOutputTexel(vec4(light,1.));
         if(dusk<=0.) {
           gl_FragColor=daylight;
           return;
@@ -129,6 +134,17 @@ function shadeMaterial(material, { dusk, lampMap, bow }) {
         '#include <opaque_fragment>',
         `
         if(dusk>0.){ ${illuminated} }
+        // Air between the eye and a surface scatters more light when
+        // facing into the sun. The nearby handlebars and signs stay clear.
+        vec3 rayToGarden=gardenPosition-cameraPosition;
+        float rangeToGarden=max(.001,length(rayToGarden));
+        float facingSun=max(0.,dot(rayToGarden,${sunGLSL})/rangeToGarden);
+        float glow=facingSun*facingSun;
+        glow*=glow;
+        float veil=(1.-dusk)*max(0.,rangeToGarden-3.);
+        veil=veil/(veil+86.);
+        vec3 air=vec3(.094,.137,.161)+vec3(.61,.44,.24)*glow*glow;
+        outgoingLight=mix(outgoingLight,air,veil*.65);
         #include <opaque_fragment>`,
       );
   };

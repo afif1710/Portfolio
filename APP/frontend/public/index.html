@@ -7,7 +7,7 @@
     <meta name="description" content="Afif Bin Akram, creative developer and digital designer. Explore my projects, experience and studio in a botanical garden." />
     <title>Afif Bin Akram — Creative Developer &amp; Digital Designer</title>
     <link rel="icon" type="image/svg+xml" href="%PUBLIC_URL%/favicon.svg" />
-    <link rel="preload" href="%PUBLIC_URL%/garden/entrance.jpg" as="image" />
+    <link rel="preload" href="%PUBLIC_URL%/garden/entrance.jpg?v=groves-5" as="image" fetchpriority="high" />
     <link rel="prefetch" href="/portfolio/" as="document" />
 </head>
 <body>
@@ -17,9 +17,13 @@
     <% const textures = htmlWebpackPlugin.options.textures;
        const scene = compilation.namedChunkGroups.get('garden-scene');
        for (const file of scene.getFiles().filter(name => name.endsWith('.js'))) { %>
-    <link rel="preload" href="%PUBLIC_URL%/<%= file %>" as="script" />
+    <link rel="preload" href="%PUBLIC_URL%/<%= file %>" as="script" fetchpriority="low" />
     <% } %>
     <link rel="preload" href="%PUBLIC_URL%/garden/botany/<%= textures.borders %>" as="image" crossorigin="anonymous" fetchpriority="low" />
+    <link rel="preload" href="%PUBLIC_URL%/garden/botany/<%= textures.botanical %>" as="image" crossorigin="anonymous" fetchpriority="low" />
+    <link rel="preload" href="%PUBLIC_URL%/garden/botany/shrub.webp" as="image" crossorigin="anonymous" fetchpriority="low" />
+    <link rel="preload" href="%PUBLIC_URL%/garden/botany/undergrowth.bin" as="fetch" crossorigin="anonymous" fetchpriority="low" />
+    <link rel="preload" href="%PUBLIC_URL%/garden/botany/shrub.bin" as="fetch" crossorigin="anonymous" fetchpriority="low" />
     <link rel="preload" href="%PUBLIC_URL%/garden/trees/<%= textures.grove %>" as="image" crossorigin="anonymous" fetchpriority="low" />
     <link rel="preload" href="%PUBLIC_URL%/garden/trees/<%= textures.branches %>" as="image" crossorigin="anonymous" fetchpriority="low" />
     <% for (const name of textures.surfaces) { %>

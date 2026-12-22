@@ -1,11 +1,16 @@
 import * as T from 'three';
 
-// The sun is fixed at (-50, 65, -35) relative to its target. Intersect a
-// ray parallel to its light with y=0, for both casters and receivers. This
-// keeps each patch of shade registered on slopes and raised path surfaces.
+// A single low sun for the shadow camera, the crown bake, the sky and
+// water. Project along its rays onto y=0 for casters and receivers alike.
+export const morning = new T.Vector3(39, 35, -72);
+export const sunGLSL = `normalize(vec3(${morning
+  .toArray()
+  .map((n) => n.toFixed(1))
+  .join(',')}))`;
 const projection = `
   vec2 canopyUV(vec3 p) {
-    return .5 + (p.xz + p.y * vec2(50.,35.) / 65.) / vec2(768.,576.);
+    vec3 sun=${sunGLSL};
+    return .5 + (p.xz - p.y * sun.xz/sun.y) / vec2(768.,576.);
   }
 `;
 
@@ -36,9 +41,9 @@ function receiveCanopy(material, texture) {
         '#include <opaque_fragment>',
         `
       float sunlight = texture2D(canopyLight, shadeUV).r;
-      outgoingLight *= mix(vec3(.47,.54,.64),vec3(1.),sunlight);
+      outgoingLight *= mix(vec3(.38,.48,.63),vec3(1.20,1.10,.94),sunlight);
       // Keep detail in the shadows under layered foliage.
-      outgoingLight += vec3(.012,.015,.017)*(1.-sunlight)*sqrt(max(diffuseColor.rgb,vec3(0.)));
+      outgoingLight += vec3(.024,.033,.045)*(1.-sunlight)*sqrt(max(diffuseColor.rgb,vec3(0.)));
       #include <opaque_fragment>
       `,
       );

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {
   AlignJustify,
@@ -224,6 +224,7 @@ export default function Garden() {
   const [page, showPage] = useState(pageId),
     [panel, showPanel] = useState('');
   const [started, start] = useState(false),
+    [pending, queueEntry] = useState(''),
     [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false);
   const [sound, setSound] = useState(soundEnabled),
@@ -282,14 +283,28 @@ export default function Garden() {
     s.slide = (s.slide + n + count) % count;
     changeSlide(s.slide);
   };
-  function enter(mode) {
-    if (!ready) return;
-    visit(s, entrance, mode);
-    start(true);
-    report(instrument(s));
-    reset(game);
-    sceneRef.current?.focus();
-  }
+  const enter = useCallback(
+    (mode) => {
+      if (!ready) {
+        queueEntry(mode);
+        return;
+      }
+      queueEntry('');
+      visit(s, entrance, mode);
+      start(true);
+      report(instrument(s));
+      reset(game);
+      sceneRef.current?.focus();
+    },
+    [ready, game, s],
+  );
+  // The gate is usable while the GPU prepares the scene. A second choice
+  // supersedes the first. Never pull a reader out of a page or map.
+  useEffect(() => {
+    if (!pending) return;
+    if (page || panel || failed || started) queueEntry('');
+    else if (ready && !hidden) enter(pending);
+  }, [pending, page, panel, failed, started, ready, hidden, enter]);
   function menu(id) {
     reset(game);
     showPanel(panel === id ? '' : id);
@@ -336,6 +351,7 @@ export default function Garden() {
     else if (focus) leave();
     else if (s.seated) interact();
     else if (started) menu('pause');
+    else if (pending) queueEntry('');
   };
   trigger.current = (e, down) => {
     if (e.defaultPrevented || e.metaKey || e.altKey || e.ctrlKey) return;
@@ -421,9 +437,11 @@ export default function Garden() {
       document.removeEventListener('visibilitychange', visible);
     };
   }, [game, s]);
-  // Keep audio downloads and decoding out of the entrance's loading path.
+  // An early tap can unlock the audio context. Keep downloads and decoding
+  // out of the entrance's loading path until the first frames are ready.
+  const audioRequested = sound && (ready || !!pending) && !failed;
   useEffect(() => {
-    if (!sound || !ready || failed) return;
+    if (!audioRequested) return;
     const unavailable = () => setSound(false);
     try {
       game.audio = ambience(game, unavailable);
@@ -435,9 +453,9 @@ export default function Garden() {
       game.audio?.dispose();
       game.audio = null;
     };
-  }, [game, sound, ready, failed]);
+  }, [game, audioRequested]);
   useEffect(() => {
-    game.audio?.sync(stopped || failed);
+    if (ready) game.audio?.sync(stopped || failed);
   }, [game, sound, ready, stopped, failed, night]);
   const open = (e) => {
     const a = e.target.closest('a[href^="#"]');
@@ -504,7 +522,11 @@ export default function Garden() {
   const work = exhibits[focus?.id];
   const startText = walking ? 'Get bicycle' : 'Park bicycle';
   return (
-    <main className="garden" onClick={open} style={{ backgroundImage: 'url(/garden/entrance.jpg)' }}>
+    <main
+      className="garden"
+      onClick={open}
+      style={{ backgroundImage: 'url(/garden/entrance.jpg?v=groves-5)' }}
+    >
       {!failed && (
         <div
           className={'world ' + (ready ? 'visible' : '')}
@@ -598,22 +620,21 @@ export default function Garden() {
         <>
           {!started ? (
             <div className="arrival">
-              {!ready ? (
-                <div className="loading" role="status">
-                  <i /> Opening the garden…
-                </div>
-              ) : (
-                <div className="actions">
-                  <button className="pill cream" onClick={() => enter('bike')}>
-                    <Bike />
-                    Ride a bicycle
-                  </button>
-                  <button className="pill veil" onClick={() => enter('walk')}>
-                    <Footprints />
-                    Explore on foot
-                  </button>
-                </div>
-              )}
+              <div className="actions">
+                <button className="pill cream" onClick={() => enter('bike')} aria-busy={pending === 'bike'}>
+                  {pending === 'bike' ? <i className="preparing" /> : <Bike />}
+                  Ride a bicycle
+                </button>
+                <button className="pill veil" onClick={() => enter('walk')} aria-busy={pending === 'walk'}>
+                  {pending === 'walk' ? <i className="preparing" /> : <Footprints />}
+                  Explore on foot
+                </button>
+                {pending && (
+                  <span className="entry-status" role="status">
+                    {pending === 'bike' ? 'Preparing your ride…' : 'Preparing your walk…'}
+                  </span>
+                )}
+              </div>
               <div className="quick-links">
                 <a href="#projects">
                   <FolderOpen size={18} aria-hidden="true" />

@@ -38,91 +38,163 @@ function closestLabel(trees, flowers, s, camera, vec, previous) {
   return plant;
 }
 
+function yieldToBrowser() {
+  return window.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function World({ game }) {
   const { scene, gl, camera, setDpr } = useThree();
   const world = useRef(null);
   useEffect(() => {
     const compact = window.matchMedia('(pointer: coarse), (max-width: 780px)').matches;
     gl.toneMapping = T.ACESFilmicToneMapping;
-    // TextureLoader returns stable handles immediately. Configure them before
-    // their first GPU upload and build geometry while the images are in flight.
-    const manager = new T.LoadingManager();
-    const textures = new Promise((resolve, reject) => {
-      manager.onLoad = resolve;
-      manager.onError = (url) => reject(new Error('Could not load ' + url));
-    });
-    const loader = new T.TextureLoader(manager);
-    const materials = surfaceMaterials(loader),
-      grounds = makeGrounds(scene, materials, gl);
-    const trees = createTrees(T, scene, layout, compact, loader);
-    woodedHills(scene, trees.grove, materials.maps.lawn, grounds.dusk);
-    trees.shadeGround(grounds.field);
-    const structures = makeStructures(scene, materials, grounds.field);
-    const ducks = createDucks(scene);
-    const updateLights = linePaths(scene, structures, trees.colliders);
-    const flowers = createBotany(T, scene, layout, trees.colliders, structures.lanterns),
-      craft = createCraft(T, scene, layout);
-    flowers.shadeGround(grounds.field);
-    const meadow = createMeadow(scene, grounds.field, compact);
-    const pointer = new T.Vector2(),
-      ray = new T.Raycaster();
-    const screens = structures.displays.map((entry) => entry.screen);
-    game.pick = (x, y) => {
-      const bounds = gl.domElement.getBoundingClientRect();
-      pointer.set((2 * (x - bounds.left)) / bounds.width - 1, 1 - (2 * (y - bounds.top)) / bounds.height);
-      ray.setFromCamera(pointer, camera);
-      ray.far = 11;
-      if (game.s.mode === 'walk' && ray.intersectObject(craft.bike, true).length) return 'bike';
-      if (game.s.mode !== 'boat' && ray.intersectObject(craft.boat, true).length) return 'boat';
-      const hit = ray.intersectObjects(screens, false)[0];
-      if (hit) return structures.displays[screens.indexOf(hit.object)].p.id;
-      return '';
-    };
-    let gone = false,
-      lighting,
-      wildlife;
-    const collision = createCollision([...trees.colliders, ...structures.colliders]);
-    game.clear = collision.clear;
-    // Signs are generated locally and can upload while the images decode.
-    structures.prepareSigns(gl);
-    Promise.all([textures, flowers.ready])
-      .then(() => {
-        if (gone) return;
-        wildlife = createWildlife(scene, trees, flowers, compact, structures.feeders);
-        trees.bakeShade(gl);
-        lighting = createEvening(scene, grounds, structures);
-        lighting.update(game.night, game.reduced, 1.2);
-        // Prepare offscreen materials too. Otherwise the first turn toward
-        // a display, the bicycle or the opposite bank can stall mid-stroke.
-        grounds.prepareMirror();
-        gl.compile(scene, camera);
-        world.current = {
-          trees,
-          grounds,
-          flowers,
-          meadow,
-          lighting,
-          wildlife,
-          updateLights,
-          ducks,
-          craft,
-          structures,
-          collision,
-          vec: new T.Vector3(),
-          frames: 0,
-          elapsed: 0,
-          report: -1,
-          dim: compact,
-          focus: 0,
-          walk: 0,
-          framesTotal: 0,
-          compact,
+    let gone = false;
+    const resources = [];
+    function keep(resource) {
+      resources.push(resource);
+      return resource;
+    }
+
+    // Give the entrance, touch events and navigation a turn between
+    // the CPU-heavy parts of building the garden, even on a slow device.
+    async function build() {
+      const manager = new T.LoadingManager();
+      // Keep the batch open across yields, even if the first maps are cached.
+      manager.itemStart('garden');
+      let loadError;
+      const textures = new Promise((resolve) => {
+        manager.onLoad = resolve;
+        manager.onError = (url) => {
+          loadError = new Error('Could not load ' + url);
         };
-      })
-      .catch(() => {
-        if (!gone) game.failed();
       });
-    const lost = () => game.failed();
+      const loader = new T.TextureLoader(manager);
+      const materials = surfaceMaterials(loader);
+      const grounds = keep(makeGrounds(scene, materials, gl));
+      await yieldToBrowser();
+      if (gone) return;
+      const trees = keep(createTrees(T, scene, layout, compact, loader));
+      woodedHills(scene, trees.grove, materials.maps.lawn, materials.maps.rock, grounds.dusk);
+      trees.shadeGround(grounds.field);
+      await yieldToBrowser();
+      if (gone) return;
+      const structures = keep(makeStructures(scene, materials, grounds.field));
+      const ducks = keep(createDucks(scene));
+      const updateLights = linePaths(scene, structures, trees.colliders);
+      await yieldToBrowser();
+      if (gone) return;
+      const craft = keep(createCraft(T, scene, layout));
+      const flowers = keep(createBotany(T, scene, layout, trees.colliders, structures.lanterns));
+      manager.itemEnd('garden');
+      flowers.shadeGround(grounds.field);
+      const meadow = keep(createMeadow(scene, grounds.field, compact));
+      const pointer = new T.Vector2(),
+        ray = new T.Raycaster();
+      const screens = structures.displays.map((entry) => entry.screen);
+      game.pick = (x, y) => {
+        const bounds = gl.domElement.getBoundingClientRect();
+        pointer.set((2 * (x - bounds.left)) / bounds.width - 1, 1 - (2 * (y - bounds.top)) / bounds.height);
+        ray.setFromCamera(pointer, camera);
+        ray.far = 11;
+        if (game.s.mode === 'walk' && ray.intersectObject(craft.bike, true).length) return 'bike';
+        if (game.s.mode !== 'boat' && ray.intersectObject(craft.boat, true).length) return 'boat';
+        const hit = ray.intersectObjects(screens, false)[0];
+        if (hit) return structures.displays[screens.indexOf(hit.object)].p.id;
+        return '';
+      };
+
+      const collision = createCollision([...trees.colliders, ...structures.colliders]);
+      game.clear = collision.clear;
+      const [, leafMap] = await Promise.all([textures, flowers.ready]);
+      if (gone) return;
+      if (loadError) throw loadError;
+      meadow.setLeafMap(leafMap);
+      const wildlife = keep(createWildlife(scene, trees, flowers, compact, structures.feeders));
+      await yieldToBrowser();
+      if (gone) return;
+      trees.bakeShade(gl);
+      const lighting = keep(createEvening(scene, grounds, structures));
+      lighting.update(game.night, game.reduced, 1.2);
+      await yieldToBrowser();
+      if (gone) return;
+      // Only wait for the programs at the entrance. Queue the rest for
+      // compilation before the visitor moves so the first turn stays smooth.
+      structures.update(game.s);
+      craft.update(game.s.time, game.s, camera);
+      const visible = new Set();
+      scene.traverseVisible((object) => visible.add(object));
+      const gate = new T.Group(),
+        later = new T.Group();
+      scene.traverse((object) => {
+        // Reference the original geometry without reparenting it.
+        if (object.material) (visible.has(object) ? gate : later).children.push(object);
+      });
+      const compile = (group) => {
+        grounds.prepareMirror(group);
+        gl.compile(group, camera, scene);
+      };
+      compile(gate);
+      const programs = gl.info.programs?.slice() ?? [];
+      await yieldToBrowser();
+      if (gone) return;
+      structures.prepareSigns(gl);
+      // Screens are populated on approach. Uploading all those empty canvases
+      // now would allocate their full backing textures before the first frame.
+      const maps = new Set();
+      for (const { material } of gate.children) {
+        if (material.map?.image && !material.map.isCanvasTexture && !material.map.isRenderTargetTexture)
+          maps.add(material.map);
+        if (material.normalMap?.image) maps.add(material.normalMap);
+      }
+      let last = performance.now();
+      for (const map of maps) {
+        gl.initTexture(map);
+        if (performance.now() - last > 16) {
+          await yieldToBrowser();
+          if (gone) return;
+          last = performance.now();
+        }
+      }
+      compile(later);
+      // Avoid blocking clicks on the first synchronous uniform lookup. Fall
+      // back to normal rendering when the driver cannot report completion.
+      if (gl.extensions.has('KHR_parallel_shader_compile')) {
+        const deadline = performance.now() + 5000;
+        while (performance.now() < deadline && programs.some((program) => program.isReady?.() === false)) {
+          await new Promise((resolve) => setTimeout(resolve, 16));
+          if (gone) return;
+        }
+      }
+      world.current = {
+        trees,
+        grounds,
+        flowers,
+        meadow,
+        lighting,
+        wildlife,
+        updateLights,
+        ducks,
+        craft,
+        structures,
+        collision,
+        vec: new T.Vector3(),
+        frames: 0,
+        elapsed: 0,
+        report: -1,
+        dim: compact,
+        focus: 0,
+        walk: 0,
+        framesTotal: 0,
+        compact,
+      };
+    }
+    build().catch(() => {
+      if (!gone) game.failed();
+    });
+    const lost = () => {
+      gone = true;
+      game.failed();
+    };
     const el = gl.domElement;
     el.addEventListener('webglcontextlost', lost);
     return () => {
@@ -131,10 +203,7 @@ function World({ game }) {
       world.current = null;
       game.pick = null;
       game.clear = null;
-      lighting?.dispose();
-      wildlife?.dispose();
-      ducks.dispose();
-      for (const item of [grounds, flowers, meadow, trees, craft, structures]) item.dispose();
+      for (const resource of resources.reverse()) resource.dispose();
       scene.traverse((o) => {
         if (o.isInstancedMesh) o.dispose();
         o.geometry?.dispose();
@@ -292,7 +361,7 @@ function World({ game }) {
         w.dim = true;
         game.resolution = Math.max(floor, state.viewport.dpr * clamp(Math.sqrt(fps / 55), 0.77, 0.93));
         setDpr(game.resolution);
-      } else if (!travelling && w.fastWindows >= 4 && state.viewport.dpr < w.dpr) {
+      } else if (!travelling && w.fastWindows >= 3 && state.viewport.dpr < w.dpr) {
         game.resolution = Math.min(w.dpr, state.viewport.dpr * 1.08);
         w.fastWindows = 0;
         if (game.resolution === w.dpr) w.dim = w.compact;

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { createMeadow } from './meadow';
-import { detailLevel, viewSlope } from './foliage';
+import { detailLevel, shadeFolds, viewSlope } from './foliage';
 import { plantBorders } from './botany';
 import { layout } from './layout';
 
@@ -30,6 +30,29 @@ test('each plant keeps one solid model across both distance boundaries', () => {
   expect(distances.map((d) => detailLevel(0, d, 3.5, 3.5, 0.32))).not.toContain(1);
 });
 
+test('overlapping petals shade the lower fold while leaving exposed tips lit', () => {
+  const points = [-0.12, 0, 0, 0, 0.2, 0, 0, 0, 0, 0.12, 0, 0];
+  function bake(scale) {
+    const mesh = new T.BufferGeometry();
+    mesh.setAttribute(
+      'position',
+      new T.Float32BufferAttribute(
+        points.map((x) => x * scale),
+        3,
+      ),
+    );
+    mesh.setAttribute('color', new T.Float32BufferAttribute(new Array(points.length).fill(0.5), 3));
+    shadeFolds(mesh);
+    const { color } = mesh.attributes;
+    expect(color.getX(2)).toBeLessThan(color.getX(1));
+    expect(color.getX(0)).toEqual(color.getX(3));
+    expect(color.array.every((x) => Number.isFinite(x) && x > 0)).toBe(true);
+    mesh.dispose();
+    return Array.from(color.array);
+  }
+  expect(bake(0.25)).toEqual(bake(2));
+});
+
 function sampleLawn(compact) {
   const geometry = new T.PlaneGeometry(820, 650, 24, 24);
   geometry.rotateX(-Math.PI / 2);
@@ -39,9 +62,9 @@ function sampleLawn(compact) {
   const meadow = createMeadow(scene, { geometry }, compact);
   const camera = new T.PerspectiveCamera(65, 1.7, 0.035, 610);
   const grass = scene.children[0];
-  function visit(x, z, yaw = 0) {
+  function visit(x, z, yaw = 0, pitch = -0.12) {
     camera.position.set(x, 1.64, z);
-    camera.rotation.set(-0.12, yaw, 0, 'YXZ');
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
     meadow.update(42, camera);
     return grass.instanceMatrix.array.slice(0, grass.count * 16);
   }
@@ -59,6 +82,8 @@ test.each([true, false])('grass outside paths stays in the same place on return 
   const { visit, dispose } = sampleLawn(compact);
   const gate = visit(0, 125);
   expect(gate.length).toBeGreaterThan(0);
+  expect(visit(0, 125, 0, 0.85)).toHaveLength(0);
+  expect(visit(0, 125).length).toBe(gate.length);
   let clear = true;
   for (let i = 0; i < gate.length; i += 16)
     clear = clear && layout.isClear(gate[i + 12], gate[i + 14], 0.055);

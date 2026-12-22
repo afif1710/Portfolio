@@ -21,5 +21,7 @@ Four meshes simplified and packed into shrub.bin with a shared cutout atlas.
 
 https://polyhaven.com/license
 
+The shared blade and petal surfaces use reprojected details from Shrub 03
+and Flower Gazania. The sunflower disc uses a generated spiral seed pattern.
 Other species are original parametric models. The distance atlas was rendered
 from the same three-dimensional plant models used at close range.

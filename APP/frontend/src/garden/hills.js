@@ -1,9 +1,10 @@
 import * as T from 'three';
 import { TAU } from './layout';
+import { sunGLSL } from './sunlight';
 
 // Three continuous ridges outside the walkable boundary. Each one has its
 // own relief and tree line, so gaps open and close as you cross the lake.
-export function woodedHills(scene, grove, ground, dusk) {
+export function woodedHills(scene, grove, ground, rock, dusk) {
   const slopes = [],
     tint = [],
     indices = [],
@@ -39,12 +40,19 @@ export function woodedHills(scene, grove, ground, dusk) {
           0.064 * Math.sin(a * 14 + band + 2 * t) +
           0.04 * Math.sin(a * 23 + phase - t * 2) +
           0.014 * Math.sin(a * 61 + t * 6);
-        const peak = (54 + band * 65) * relief;
+        // Broken spurs descend from the highest crest. Each layer has a
+        // distinct profile so the slopes separate as the boat moves.
+        const gully = Math.abs(Math.sin(17 * a + 2.3 * t + band + 1.1 * Math.cos(a * 5)));
+        const peak = [58, 142, 278][band] * (relief + 0.14 * (1 - gully));
         const facet =
           4 * Math.sin(53 * a + 3 * t + band) +
           6 * Math.sin(27 * a + 1.5 * t) +
           3 * Math.cos(121 * a + 2 * t);
-        const h = peak * (t * t * (2.18 - 1.18 * t)) - (1 - t) * 12 + (random() - 0.5) * 4 + t * facet;
+        const h =
+          peak * (t * t * (2.18 - 1.18 * t)) -
+          (1 - t) * 12 +
+          (random() - 0.5) * 4 +
+          t * facet * (1 + 0.78 * band);
         point.set(x * reach, h, z * reach * 0.91);
         slopes.push(...point.toArray());
         const shade =
@@ -101,18 +109,20 @@ export function woodedHills(scene, grove, ground, dusk) {
     float dist=length(cameraPosition-world);
     // Several hundred metres of green woodland lie between the pond
     // and these ridges. Preserve the shadows even at the far skyline.
-    float range=smoothstep(320.,1260.,dist);
-    float air=.10+.31*range;
-    float mist=.12*(1.-smoothstep(4.,115.,world.y));
-    vec3 fog=mix(vec3(.102,.193,.161),vec3(.193,.321,.332),range);
-    gl_FragColor=vec4(mix(rgb,fog,air+mist),1.);
+    float range=smoothstep(170.,1220.,dist);
+    float air=.23+.43*range;
+    float mist=.33*(1.-smoothstep(0.,164.,world.y));
+    float toward=clamp(dot(normalize(world-cameraPosition),${sunGLSL}),0.,1.);
+    vec3 light=vec3(.45,.34,.21)*pow(toward,8.);
+    vec3 fog=mix(vec3(.112,.159,.171),vec3(.182,.284,.36),range);
+    gl_FragColor=vec4(mix(rgb,fog+light,air+mist),1.);
     gl_FragColor.rgb*=mix(vec3(1.),vec3(.044,.089,.179),dusk);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   `;
   function material(forest) {
     return new T.ShaderMaterial({
-      uniforms: { dusk, tex: { value: forest ? grove : ground } },
+      uniforms: { dusk, tex: { value: forest ? grove : ground }, stone: { value: rock } },
       side: T.DoubleSide,
       vertexColors: true,
       vertexShader: `
@@ -126,7 +136,7 @@ export function woodedHills(scene, grove, ground, dusk) {
         }`,
       fragmentShader: `
         uniform float dusk;
-        uniform sampler2D tex;
+        uniform sampler2D tex,stone;
         varying vec3 world, tint;
         varying vec2 coord;
         void main(){
@@ -142,9 +152,13 @@ export function woodedHills(scene, grove, ground, dusk) {
             float wood=texture2D(tex,point*.021).g;
             float glade=texture2D(tex,point*.0034).r;
             vec3 slope=normalize(cross(dFdx(world),dFdy(world)));
-            float sun=max(0.,dot(slope,normalize(vec3(-.77,1.,-.54))));
-            vec3 ground=mix(vec3(.033,.10,.040),vec3(.107,.207,.058),smoothstep(.10,.35,glade));
-            vec3 rgb=ground*(.61+.36*tint)*(.52+wood*2.2)*(.67+.5*sun);
+            float sun=max(0.,dot(slope,${sunGLSL}));
+            vec3 ground=mix(vec3(.019,.051,.033),vec3(.09,.17,.053),smoothstep(.11,.31,glade));
+            vec3 crag=texture2D(stone,point*.009+glade*.09).rgb;
+            float face=smoothstep(.38,.92,1.-abs(slope.y)+wood*.63);
+            float height=smoothstep(88.,223.,world.y+glade*107.);
+            vec3 pigment=mix(ground*(.51+wood*2.3),crag*.83,face*height);
+            vec3 rgb=pigment*(.56+.42*tint)*(.38+1.37*sun);
           `
           }
           ${haze}

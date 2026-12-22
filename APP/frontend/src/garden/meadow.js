@@ -57,7 +57,7 @@ function tuft(compact) {
       c = Math.cos(angle),
       s = Math.sin(angle);
     const h = 0.061 + 0.121 * (0.5 + 0.5 * Math.sin(i * 4.2)),
-      width = 0.007 + 0.0032 * (i % 3);
+      width = 0.0054 + 0.00265 * (i % 3);
     const bend = 0.048 + 0.032 * (i % 4),
       offset = 0.015 * i;
     const a = positions.length / 3;
@@ -66,8 +66,13 @@ function tuft(compact) {
       const r = offset + bend * t * t;
       positions.push(c * r - s * width * k, h * t, s * r + c * width * k);
       normals.push(c * 0.28, 0.96, s * 0.28);
-      const illumination = (0.13 + 1.06 * t) * (1.01 + k * 0.18 + 0.19 * Math.sin(i * 33));
-      colors.push((0.12 + 0.12 * t) * illumination, (0.26 + 0.113 * t) * illumination, 0.067 * illumination);
+      const illumination = (0.27 + 0.89 * t) * (1.01 + k * 0.18 + 0.19 * Math.sin(i * 33));
+      const tip = t * t;
+      colors.push(
+        (0.084 + 0.16 * tip) * illumination,
+        (0.23 + 0.16 * t) * illumination,
+        (0.079 - 0.021 * tip) * illumination,
+      );
     }
     indices.push(a, a + 1, a + 2);
     if (bent) indices.push(a + 1, a + 3, a + 2, a + 2, a + 3, a + 4);
@@ -80,11 +85,42 @@ function tuft(compact) {
   return shape;
 }
 
+// Curled leaves settle in the grass below the canopy. Reuse the leaf
+// photograph in the centre of the botany atlas, including its midrib.
+function fallenLeaves() {
+  const shape = new T.PlaneGeometry(1, 1, 2, 5);
+  const { position, uv } = shape.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = uv.getX(i),
+      v = uv.getY(i);
+    const side = 2 * u - 1;
+    const width = 0.035 * Math.sin(Math.PI * v) ** 0.73;
+    position.setXYZ(
+      i,
+      side * width,
+      0.005 + 0.008 * side * side + 0.014 * v ** 4 + 0.006 * Math.sin(v * 4 + side),
+      (0.5 - v) * 0.14,
+    );
+    uv.setXY(i, (1.02 + 0.96 * u) / 3, (1.02 + 0.96 * v) / 3);
+  }
+  shape.computeVertexNormals();
+  const mat = new T.MeshLambertMaterial({ side: T.DoubleSide });
+  const leaves = new T.InstancedMesh(shape, mat, 720);
+  leaves.frustumCulled = false;
+  leaves.receiveShadow = true;
+  leaves.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  leaves.setColorAt(0, new T.Color());
+  leaves.instanceColor.setUsage(T.DynamicDrawUsage);
+  leaves.count = 0;
+  return leaves;
+}
+
 export function createMeadow(scene, field, compact) {
   const geometry = tuft(compact),
     clock = { value: 0 },
     sample = groundSampler(field);
-  const reach = compact ? 8 : 10.5;
+  const reach = compact ? 8 : 10;
+  const outer = reach * 2.2;
   const grass = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grass.onBeforeCompile = (shader) => {
     shader.uniforms.gustTime = clock;
@@ -94,7 +130,10 @@ export function createMeadow(scene, field, compact) {
         '#include <project_vertex>',
         `
       vec2 root=instanceMatrix[3].xz;
-      float f=1.-smoothstep(${(reach * 0.42).toFixed(2)},${reach.toFixed(1)},distance(root,cameraPosition.xz));
+      // Broad clumps stay visible long after the fine blades fade.
+      float spread=length(instanceMatrix[0].xz);
+      float reach=mix(${reach.toFixed(1)},${outer.toFixed(1)},smoothstep(1.52,1.91,spread));
+      float f=1.-smoothstep(reach*.28,reach,distance(root,cameraPosition.xz));
       float phase=dot(root,vec2(.48,.27))-gustTime*1.28;
       float gust=sin(phase)+.38*sin(phase*2.43+root.y*2.8);
       float weight=position.y*position.y;
@@ -121,13 +160,17 @@ export function createMeadow(scene, field, compact) {
   patch.setColorAt(0, color);
   patch.instanceColor.setUsage(T.DynamicDrawUsage);
   scene.add(patch);
+  const leaves = fallenLeaves();
+  scene.add(leaves);
   const cache = new Map();
   const size = 2,
-    span = Math.ceil(reach / size) + 1;
-  function seedCell(ix, iz) {
+    span = Math.ceil(outer / size) + 1;
+  const fullCount = compact ? 63 : 92,
+    coarseCount = compact ? 9 : 14;
+  function seedCell(ix, iz, detailed) {
     const key = ix * 4096 + iz;
     const cached = cache.get(key);
-    if (cached) return cached;
+    if (cached && (cached.detailed || !detailed)) return cached.list;
     let seed = Math.imul(ix, 284351) ^ Math.imul(iz, 603173) ^ 82131;
     const rand = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -136,7 +179,9 @@ export function createMeadow(scene, field, compact) {
     const x0 = ix * size,
       z0 = iz * size,
       list = [];
-    const count = compact ? 63 : 92;
+    // Keep the same seed for the sparse outer clumps. Only generate
+    // smaller blades once a patch actually enters the near field.
+    const count = detailed ? fullCount : coarseCount;
     for (let i = 0; i < count; i++) {
       const x = x0 + size * rand(),
         z = z0 + size * rand();
@@ -154,52 +199,75 @@ export function createMeadow(scene, field, compact) {
         continue;
       const { y, shade } = sample(x, z);
       const wave = Math.sin(x * 0.65 + z * 0.88) * Math.cos(z * 0.53 - x * 0.32);
-      const tall = clamp(0.68 + 0.65 * rand() + wave * 0.59, 0.37, 1.84);
+      const wide = i < coarseCount;
+      const tall = clamp(0.58 + 0.59 * rand() + wave * 0.55, 0.33, 1.74) * (wide ? 1.34 : 1);
       const az = rand() * Math.PI * 2,
-        scale = 0.76 + 0.64 * rand();
-      const light = shade * (0.49 + 0.55 * rand());
+        scale = wide ? 1.68 + 0.24 * rand() : 0.79 + 0.58 * rand();
+      const light = shade * (0.46 + 0.55 * rand());
+      const dry = Math.max(0, -wave) * 0.36;
+      // Ground shade already encodes distance to the tree roots and
+      // neighbouring stems. Keep the open lawns and paving clear.
+      const fallen = shade < 0.69 && i % 3 === 0 && light < 0.48;
       list.push({
         x,
         y: y - 0.013,
         z,
         tall,
+        wide,
+        fallen,
         c: Math.cos(az) * scale,
         s: Math.sin(az) * scale,
-        r: light * (0.71 + 0.22 * rand() + wave * 0.1),
+        r: light * (0.65 + 0.33 * rand() + dry),
         g: light,
-        b: light * (0.7 + rand() * 0.33),
+        b: light * (0.77 + rand() * 0.4 - dry * 0.52),
       });
     }
-    cache.set(key, list);
+    cache.set(key, { list, detailed });
     return list;
   }
   let lastX = Infinity,
     lastZ = Infinity,
     lastYaw = 0,
+    lastEye = Infinity,
+    lastDown = Infinity,
     priorSlope = 0;
   return {
+    setLeafMap(map) {
+      leaves.material.map = map;
+    },
     update(time, camera) {
       clock.value = time;
-      const { x, z } = camera.position,
+      const { x, y, z } = camera.position,
         yaw = -camera.rotation.y,
         slope = viewSlope(camera);
+      // Include both lower corners during bicycle lean. The grass never
+      // renders in the pond mirror, so only the main view needs these tufts.
+      const down =
+        (camera.fov * Math.PI) / 360 - camera.rotation.x + Math.abs(camera.rotation.z) * camera.aspect;
       if (
         Math.hypot(x - lastX, z - lastZ) < 0.7 &&
         Math.abs(lastYaw - yaw) < 0.16 &&
+        Math.abs(y - lastEye) < 0.18 &&
+        Math.abs(down - lastDown) < 0.08 &&
         Math.abs(slope - priorSlope) < 0.085
       )
         return;
       lastX = x;
       lastZ = z;
       lastYaw = yaw;
+      lastEye = y;
+      lastDown = down;
       priorSlope = slope;
+      const bottom = down + 0.09;
+      const screen = bottom < Math.PI / 2 ? Math.tan(bottom) : Infinity;
       const dx = Math.sin(yaw),
         dz = -Math.cos(yaw),
         ix = Math.floor(x / size),
         iz = Math.floor(z / size);
       patch.count = 0;
+      leaves.count = 0;
       // Keep a rolling neighbourhood. Cached patches have permanent positions.
-      if (cache.size > 430)
+      if (cache.size > 840)
         for (const key of cache.keys()) {
           const a = Math.round(key / 4096),
             b = key - 4096 * a;
@@ -210,27 +278,46 @@ export function createMeadow(scene, field, compact) {
           const px = u * size + 1 - x,
             pz = v * size + 1 - z,
             d = Math.hypot(px, pz);
-          if (d > reach + 2.5 || px * dx + pz * dz < slope * d - 3.9) continue;
-          for (const p of seedCell(u, v)) {
+          if (d > outer + 2.5 || px * dx + pz * dz < slope * d - 3.9) continue;
+          const detailed = d <= reach + 2.5;
+          for (const p of seedCell(u, v, detailed)) {
+            if (!detailed && !p.wide) break;
             const ax = p.x - x,
               az = p.z - z,
-              r = Math.sqrt(ax * ax + az * az);
+              r = Math.sqrt(ax * ax + az * az),
+              forward = ax * dx + az * dz;
             if (
-              r > reach + 0.93 ||
-              ax * dx + az * dz < r * slope - 1.12 ||
+              r > (p.wide ? outer : reach) + 0.93 ||
+              forward < r * slope - 1.12 ||
               patch.count >= patch.instanceMatrix.count
             )
               continue;
+            // Allow for the full movement between updates, the gust at
+            // the blade tip and the widest clump. Never shorten a blade.
+            const pad = 1.32 + 0.16 * r;
+            const depth = screen < 0 ? Math.max(0, forward - pad) : forward + pad;
+            if (p.y + 0.19 * p.tall + depth * screen < y - 0.2) continue;
+            if (p.fallen && r < reach && leaves.count < leaves.instanceMatrix.count) {
+              const fade = Math.min(1, (reach - r) * 0.44);
+              const c = p.c * fade,
+                s = p.s * fade;
+              matrix.set(c, 0, s, p.x, 0, fade, 0, p.y + 0.013, -s, 0, c, p.z, 0, 0, 0, 1);
+              const age = 0.5 + 0.5 * p.c;
+              color.setRGB(0.16 + 0.28 * age, 0.09 + 0.14 * p.g, 0.027 + 0.04 * age);
+              leaves.setMatrixAt(leaves.count, matrix);
+              leaves.setColorAt(leaves.count++, color);
+            }
             matrix.set(p.c, 0, p.s, p.x, 0, p.tall, 0, p.y, -p.s, 0, p.c, p.z, 0, 0, 0, 1);
             patch.setMatrixAt(patch.count, matrix);
             patch.setColorAt(patch.count++, color.setRGB(p.r, p.g, p.b));
           }
         }
-      if (patch.count) {
-        upload(patch.instanceMatrix, patch.count);
-        upload(patch.instanceColor, patch.count);
+      for (const mesh of [patch, leaves]) {
+        mesh.visible = mesh.count > 0;
+        if (!mesh.visible) continue;
+        upload(mesh.instanceMatrix, mesh.count);
+        upload(mesh.instanceColor, mesh.count);
       }
-      patch.visible = patch.count > 0;
     },
     dispose() {
       cache.clear();
@@ -238,6 +325,10 @@ export function createMeadow(scene, field, compact) {
       patch.dispose();
       geometry.dispose();
       grass.dispose();
+      leaves.removeFromParent();
+      leaves.dispose();
+      leaves.geometry.dispose();
+      leaves.material.dispose();
     },
   };
 }
