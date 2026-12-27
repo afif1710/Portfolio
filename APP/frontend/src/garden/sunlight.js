@@ -2,24 +2,27 @@ import * as T from 'three';
 
 // A single low sun for the shadow camera, the crown bake, the sky and
 // water. Project along its rays onto y=0 for casters and receivers alike.
+export const evening = new T.Vector3(20, 16, -86);
 export const morning = new T.Vector3(39, 35, -72);
 export const sunGLSL = `normalize(vec3(${morning
   .toArray()
   .map((n) => n.toFixed(1))
   .join(',')}))`;
 const projection = `
+  uniform vec3 shadeSun;
   vec2 canopyUV(vec3 p) {
-    vec3 sun=${sunGLSL};
+    vec3 sun=shadeSun;
     return .5 + (p.xz - p.y * sun.xz/sun.y) / vec2(768.,576.);
   }
 `;
 
-function receiveCanopy(material, texture) {
+function receiveCanopy(material, texture, shadeSun) {
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => key + '-canopy';
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
+    shader.uniforms.shadeSun = shadeSun;
     shader.uniforms.canopyLight = { value: texture };
     shader.vertexShader =
       projection +
@@ -41,6 +44,8 @@ function receiveCanopy(material, texture) {
         '#include <opaque_fragment>',
         `
       float sunlight = texture2D(canopyLight, shadeUV).r;
+      // Fade the old projection out as the sun crosses between bakes.
+      sunlight=mix(.68,sunlight,shadowWeight);
       outgoingLight *= mix(vec3(.38,.48,.63),vec3(1.20,1.10,.94),sunlight);
       // Keep detail in the shadows under layered foliage.
       outgoingLight += vec3(.024,.033,.045)*(1.-sunlight)*sqrt(max(diffuseColor.rgb,vec3(0.)));
@@ -52,7 +57,7 @@ function receiveCanopy(material, texture) {
 
 // One single-channel render at load, independent of view culling, wind,
 // and distance detail. Mips filter the leaf cutouts as the road recedes.
-export function bakeCanopy(gl, scene, layers, placements, leaves, compact) {
+export function bakeCanopy(gl, scene, layers, placements, leaves, compact, climate) {
   const width = Math.min(compact ? 4096 : 6144, gl.capabilities.maxTextureSize);
   const mask = new T.WebGLRenderTarget(width, width * 0.75, {
     format: T.RedFormat,
@@ -60,10 +65,14 @@ export function bakeCanopy(gl, scene, layers, placements, leaves, compact) {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
+  const deciduous = [];
+  let bare = climate.seasons.w > 0.62;
+  let low = climate.sky.x > 0.5;
+  const shadeSun = { value: low ? evening : morning };
   const pass = new T.Scene();
   const ink = new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { leaves: { value: leaves } },
+    uniforms: { shadeSun, leaves: { value: leaves } },
     vertexShader:
       projection +
       `
@@ -97,23 +106,27 @@ export function bakeCanopy(gl, scene, layers, placements, leaves, compact) {
       const batch = new T.InstancedMesh(source.geometry, source === wood ? ink : leafInk, group.length);
       group.forEach((p, i) => batch.setMatrixAt(i, p.transform));
       batch.frustumCulled = false;
+      if (source === crown && group[0].cultivar > 0) {
+        deciduous.push(batch);
+        batch.visible = !bare;
+      }
       pass.add(batch);
     }
   }
-  const previous = gl.getRenderTarget();
-  const clear = gl.getClearColor(new T.Color());
-  const alpha = gl.getClearAlpha();
-  try {
-    gl.setRenderTarget(mask);
-    gl.setClearColor(0xffffff, 1);
-    gl.render(pass, new T.Camera());
-  } finally {
-    gl.setRenderTarget(previous);
-    gl.setClearColor(clear, alpha);
-    pass.children.forEach((batch) => batch.dispose());
-    ink.dispose();
-    leafInk.dispose();
+  function render() {
+    const previous = gl.getRenderTarget();
+    const clear = gl.getClearColor(new T.Color());
+    const alpha = gl.getClearAlpha();
+    try {
+      gl.setRenderTarget(mask);
+      gl.setClearColor(0xffffff, 1);
+      gl.render(pass, new T.Camera());
+    } finally {
+      gl.setRenderTarget(previous);
+      gl.setClearColor(clear, alpha);
+    }
   }
+  render();
   const receivers = new Set();
   scene.traverse(({ material, receiveShadow }) => {
     if (
@@ -123,6 +136,24 @@ export function bakeCanopy(gl, scene, layers, placements, leaves, compact) {
       receivers.add(material);
     }
   });
-  receivers.forEach((material) => receiveCanopy(material, mask.texture));
-  return mask;
+  receivers.forEach((material) => receiveCanopy(material, mask.texture, shadeSun));
+  // Reuse one texture and both programs. Never redraw for camera movement.
+  return {
+    update() {
+      const next = climate.sky.x > 0.5;
+      const shed = climate.seasons.w > 0.62;
+      if (low === next && bare === shed) return;
+      bare = shed;
+      for (const mesh of deciduous) mesh.visible = !bare;
+      low = next;
+      shadeSun.value = low ? evening : morning;
+      render();
+    },
+    dispose() {
+      pass.children.forEach((batch) => batch.dispose());
+      ink.dispose();
+      leafInk.dispose();
+      mask.dispose();
+    },
+  };
 }

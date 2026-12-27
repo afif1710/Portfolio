@@ -1,3 +1,4 @@
+import { contactGLSL } from './climate';
 import * as T from 'three';
 import { layout, clamp } from './layout';
 import { viewSlope, upload } from './foliage';
@@ -125,6 +126,7 @@ export function createMeadow(scene, field, compact) {
   grass.onBeforeCompile = (shader) => {
     shader.uniforms.gustTime = clock;
     shader.vertexShader =
+      contactGLSL +
       'uniform float gustTime;\n' +
       shader.vertexShader.replace(
         '#include <project_vertex>',
@@ -137,10 +139,20 @@ export function createMeadow(scene, field, compact) {
       float phase=dot(root,vec2(.48,.27))-gustTime*1.28;
       float gust=sin(phase)+.38*sin(phase*2.43+root.y*2.8);
       float weight=position.y*position.y;
-      transformed.y*=f;
+      float crust=seasons.w*(1.-.62*smoothstep(.3,.92,weather.z));
+ transformed.y*=f*(1.-crust*(.61+.29*sin(root.y*1.73+root.x*2.3)));
       vec4 mvPosition=instanceMatrix*vec4(transformed,1.);
       mvPosition.xz+=vec2(1.,.54)*gust*weight*1.42*f;
       vColor.rgb*=1.+(.12*gust+.09*sin(root.x*7.1+root.y*4.7))*position.y*4.;
+      if(response.w>0. && all(lessThan(abs(root-track.xy),vec2(3.4)))){
+        vec2 push=brushOffset(root);
+        mvPosition.xz+=push*position.y*.89;
+        mvPosition.y-=min(.83,length(push)*.73)*position.y*instanceMatrix[1].y;
+      }
+      vColor.rgb*=1.+seasons.z*vec3(.84,-.2,-.32);
+      vec3 straw=vColor.rgb*vec3(1.62,.78,.52)+vec3(.043,.038,.023);
+      vColor.rgb=mix(vColor.rgb,straw,seasons.w);
+      vColor.rgb=mix(vColor.rgb,vec3(.51,.60,.72),crust*smoothstep(.065,.15,position.y)*.63);
       mvPosition=viewMatrix*mvPosition;
       gl_Position=projectionMatrix*mvPosition;
     `,
@@ -185,7 +197,8 @@ export function createMeadow(scene, field, compact) {
     for (let i = 0; i < count; i++) {
       const x = x0 + size * rand(),
         z = z0 + size * rand();
-      if (layout.onTerrace(x, z, 0.12) || !layout.isClear(x, z, 0.056)) continue;
+      if (layout.reserved(x, z, 0.08) || layout.onTerrace(x, z, 0.12) || !layout.isClear(x, z, 0.056))
+        continue;
       // The landward end of each ramp extends past the gravel path.
       if (
         layout.docks.some((d) => {
@@ -240,6 +253,11 @@ export function createMeadow(scene, field, compact) {
       const { x, y, z } = camera.position,
         yaw = -camera.rotation.y,
         slope = viewSlope(camera);
+      if (y > 24) {
+        patch.visible = leaves.visible = false;
+        lastEye = Infinity;
+        return;
+      }
       // Include both lower corners during bicycle lean. The grass never
       // renders in the pond mirror, so only the main view needs these tufts.
       const down =

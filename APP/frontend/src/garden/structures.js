@@ -1,3 +1,4 @@
+import { drawDemo } from './demos';
 import * as T from 'three';
 import { groundSampler } from './meadow';
 import { createGazebos } from './gazebos';
@@ -91,6 +92,7 @@ export function makeStructures(scene, mat, field) {
     side: T.DoubleSide,
     roughness: 0.12,
   });
+  glass.userData.exposed = iron.userData.exposed = true;
   const box = new T.BoxGeometry(),
     post = new T.CylinderGeometry(1, 1, 1, 14);
   const tip = new T.ConeGeometry(1, 1, 10),
@@ -347,15 +349,21 @@ export function makeStructures(scene, mat, field) {
       images,
       screen,
       index: -1,
-      paint(index) {
+      paint(index, demo) {
+        panel.demo = demo;
         panel.index = index;
         screen.visible = true;
+        if (demo) {
+          drawDemo(c, demo);
+          map.needsUpdate = true;
+          return;
+        }
         letterpress(c, p.id);
         map.needsUpdate = true;
         if (!images.length) return;
         const img = new Image();
         img.onload = () => {
-          if (index !== panel.index) return;
+          if (index !== panel.index || panel.demo) return;
           const about = p.id === 'about';
           const scale = about
             ? Math.min(379 / img.width, 603 / img.height)
@@ -475,7 +483,8 @@ export function makeStructures(scene, mat, field) {
       for (const entry of displays) {
         if (Math.hypot(entry.p.deskX - s.x, entry.p.deskZ - s.z) < 40) {
           const idx = s.focus?.id === entry.p.id ? s.slide : 0;
-          if (entry.index !== idx) entry.paint(idx);
+          const demo = s.focus?.id === entry.p.id ? s.demo : null;
+          if (entry.index !== idx || entry.demo !== demo) entry.paint(idx, demo);
         }
       }
     },

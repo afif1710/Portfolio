@@ -1,4 +1,5 @@
-import { bakeCanopy, sunGLSL } from './sunlight';
+import { winterBranches } from './winterBranches';
+import { bakeCanopy } from './sunlight';
 import textures from './data/textures.json';
 import { detailLevel, upload, samplePigmentAtlas, shadeFolds, viewSlope } from './foliage';
 const ASSETS = '/garden/trees/';
@@ -45,7 +46,7 @@ function generator(seed) {
 
 // Branches and twigs share two indexed meshes per species. Generate the geometry
 // at its natural height in metres, then vary the age and proportions per planting.
-function buildTree(T, kind, detail) {
+function buildTree(T, kind, detail, winter) {
   const spec = SPECIES[kind];
   const random = generator(4391 + Object.keys(SPECIES).indexOf(kind) * 417);
   const V = T.Vector3;
@@ -80,6 +81,7 @@ function buildTree(T, kind, detail) {
   }
 
   function limb(points, widths, sides) {
+    if (!detail) winter?.limb(points, widths);
     // Interpolate the trunk through its original branch junctions.
     if (detail && sides === 12) {
       const curve = new T.CatmullRomCurve3(points);
@@ -473,6 +475,13 @@ function buildTree(T, kind, detail) {
             .clone()
             .add(radial(az, scale * Math.cos(pitch), scale * (Math.sin(pitch) - droop)));
           if (leafy) endpoint.y = Math.max(Math.min(1.68, attachment.y - 0.25), endpoint.y);
+          if (detail)
+            winter?.shoot(
+              start.clone().lerp(crown, 0.45 + (0.55 * k) / (shoots - 1)),
+              attachment,
+              endpoint,
+              k,
+            );
           const second = !middle && random() < 0.44;
           let tile = kind === 'maple' && second ? 9 : twigTile;
           if (blossom && random() < 0.78) tile = 3;
@@ -653,7 +662,7 @@ function buildTree(T, kind, detail) {
   const foliage = mesh(leaves);
   // Shade overlapping sprays once per species, before instancing.
   shadeFolds(foliage);
-  return { wood: mesh(bark), foliage, tips: detail ? mesh(fine) : null, fruit, forks };
+  return { wood: mesh(bark), foliage, tips: detail ? mesh(fine) : null, fruit, forks, trunk, roots };
 }
 
 function treeMaterials(T, clock, loader = new T.TextureLoader()) {
@@ -735,7 +744,7 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
           // through the thinner tips, especially when looking up through
           // the tree. Its direction matches the shadow bake on the path.
           vec3 n=normalize(mat3(instanceMatrix)*normal);
-          vec3 light=${sunGLSL};
+          vec3 light=gardenSun;
           float incidence=dot(n,light);
           vec2 beam=worldLeaf.xz-worldLeaf.y*light.xz/light.y;
           float mottling=sin(beam.x*2.41+sin(beam.y*2.8))*cos(beam.y*2.02-beam.x*.51);
@@ -746,7 +755,7 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
           float transmission=(.25+.85*tips)*(.36+.72*abs(incidence));
           vec3 direct=vec3(1.79,1.39,.94)*max(0.,incidence);
           vec3 through=vec3(1.18,.91,.41)*transmission*(.4+1.14*forward*forward);
-          vColor.rgb*=sky*vec3(.37,.49,.58)+(direct+through)*sunPatch;
+          vColor.rgb*=sky*(vec3(.37,.49,.58)+.31*skyState.z)+(direct+through)*sunPatch*(1.-.82*skyState.z);
         #endif`,
       );
     // The WebP is cut out on black. Compensate for the unlit edge
@@ -785,20 +794,20 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
   Object.values(wood).forEach((material) => {
     material.onBeforeCompile = (shader) => {
       shader.vertexShader =
-        'varying float barkHeight;\n' +
+        'varying float barkHeight, barkSlope;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `
         #include <begin_vertex>
         float root=1.-smoothstep(.1,1.75,position.y);
-        barkHeight=position.y;
+        barkHeight=position.y;barkSlope=normal.y;
         vColor.rgb*=mix(vec3(1.),vec3(.76,.91,.61),root);
         `,
         );
       // Reuse the bark scan for close fissures. The cross-grain sample
       // breaks up repeated bands and lets moss follow the grain at the foot.
       shader.fragmentShader =
-        'varying float barkHeight;\n' +
+        'varying float barkHeight, barkSlope;\n' +
         shader.fragmentShader.replace(
           '#include <map_fragment>',
           `
@@ -808,6 +817,8 @@ function treeMaterials(T, clock, loader = new T.TextureLoader()) {
         diffuseColor.rgb*=.79+min(.6,pore*2.);
         float damp=1.-smoothstep(.06,1.21,barkHeight+1.22*pore);
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.65,1.26,.61),damp);
+        float ice=seasons.w*smoothstep(.42,.87,barkSlope+.42*pore+.12*skyState.y-.3*weather.z);
+        diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.29*weather.z),vec3(.59,.68,.77)*(.82+.46*pore),ice);
       `,
         );
     };
@@ -890,6 +901,14 @@ function plantGarden(T, layout) {
       }
     }
     const shift = Math.sin(x * 1.27 + z * 0.51);
+    // A signed seed distinguishes evergreens and spring-flowering crowns.
+    // Carry it with each instance so the skyline uses the same palette.
+    const seed = 0.5 + 0.49 * shift;
+    const cultivar = ['pine', 'fir', 'bamboo', 'palm'].includes(kind)
+      ? -seed
+      : kind === 'bloom' || kind === 'fruit'
+        ? 1 + seed
+        : seed;
     const placement = {
       x,
       z,
@@ -897,6 +916,7 @@ function plantGarden(T, layout) {
       transform: pose.matrix.clone(),
       color,
       leafColor,
+      cultivar,
       shift,
       radius: spec.spread * h,
     };
@@ -970,7 +990,12 @@ function plantGarden(T, layout) {
       z = Math.sin(a) * 265 * distance;
     plant(x, z, pick(GROVES.wood), 0.82 + random() * 0.73, Math.abs(x) > 365 || Math.abs(z) > 270);
   }
-  return { placements, colliders, labels };
+  const outside = (p) => !layout.reserved(p.x, p.z, 1.2);
+  return {
+    placements: placements.filter(outside),
+    colliders: colliders.filter(outside),
+    labels: labels.filter(outside),
+  };
 }
 
 // Bake diffuse occlusion directly into the terrain once, including trees
@@ -1038,7 +1063,7 @@ function distanceCanopy(T, loader) {
           `
       #include <color_vertex>
       vec2 branch=(mat3(instanceMatrix)*position).xz;
-      float side=dot(normalize(branch+vec2(.001)),normalize(${sunGLSL}.xz));
+      float side=dot(normalize(branch+vec2(.001)),normalize(gardenSun.xz));
       float heightInTile=fract(vMapUv.y*4.);
       vColor.rgb*=vec3(.69,.72,.63)*(.77+.42*side+.39*heightInTile);
     `,
@@ -1054,21 +1079,31 @@ export function createTrees(T, scene, layout, compact, loader) {
   const clock = { value: 0 };
   const materials = treeMaterials(T, clock, loader);
   const backdrop = distanceCanopy(T, loader);
+  for (const material of [materials.foliage, materials.tips, backdrop]) material.userData.canopy = true;
   const { placements, colliders, labels } = plantGarden(T, layout);
   const layers = new Map();
   const branches = new Map();
+  const climbs = [];
   const outerLeaves = new Map();
   const fruitSurface = new T.MeshStandardMaterial({ roughness: 0.58 });
   const fruitPose = new T.Object3D(),
     fruitColor = new T.Color();
   let harvest, fruitPoints;
 
+  const winterModels = new Map();
+  const bareWood = new T.MeshLambertMaterial({ vertexColors: true });
   let canopy;
   function batch(geometry, material, count, detail) {
     const mesh = new T.InstancedMesh(geometry, material, count);
     mesh.count = 0;
     // Keep the shader variant the same before and after the first visible instance.
     mesh.setColorAt(0, fruitColor);
+    if (material.userData.canopy) {
+      geometry.setAttribute(
+        'seasonSeed',
+        new T.InstancedBufferAttribute(new Float32Array(count), 1).setUsage(T.DynamicDrawUsage),
+      );
+    }
     // Reflections keep the full canopy. A single leaf is subpixel in
     // the mirror, so don't submit that extra mesh a second time.
     if (material !== materials.tips) mesh.layers.enable(1);
@@ -1093,8 +1128,41 @@ export function createTrees(T, scene, layout, compact, loader) {
     const atlas = [id * 2, SPECIES[kind].height, bounds[id], top];
     for (const tree of group) tree.atlas = atlas;
     if (!count) continue;
+    const winter = group[0].cultivar > 0 ? winterBranches(T, kind) : null;
+    if (winter) {
+      const distantWood = new T.MeshBasicMaterial({
+        side: T.DoubleSide,
+        alphaTest: 0.19,
+        map: new T.Texture(),
+      });
+      const meshes = [bareWood, bareWood, distantWood].map((mat) =>
+        batch(new T.BufferGeometry(), mat, count, false),
+      );
+      winterModels.set(kind, {
+        meshes,
+        build: winter.build,
+        prepare() {
+          const map = winter.skyline(meshes[2].geometry, SPECIES[kind].height);
+          if (map) distantWood.map = map;
+        },
+      });
+    }
     const variants = [true, false].map((detail) => {
-      const { wood, foliage, tips, fruit, forks } = buildTree(T, kind, detail);
+      const { wood, foliage, tips, fruit, forks, trunk, roots } = buildTree(T, kind, detail, winter);
+      // Use actual branch junctions and taper for a climbing animal, including
+      // the tree instance's tilt and unequal horizontal scale.
+      if (detail && ['oak', 'maple', 'beech', 'alder', 'willow', 'pine'].includes(kind)) {
+        for (let i = 0; i < group.length; i += 6) {
+          const tree = group[i];
+          if (Math.hypot(tree.x / 360, tree.z / 265) > 1) continue;
+          const scale = new T.Vector3().setFromMatrixScale(tree.transform);
+          const spine = trunk.slice(0, 6).map((q, j) => ({
+            center: q.clone().applyMatrix4(tree.transform),
+            width: roots[j] * (scale.x + scale.z) * 0.5,
+          }));
+          climbs.push({ x: tree.x, z: tree.z, spine });
+        }
+      }
       if (tips) outerLeaves.set(kind, batch(tips, materials.tips, count, true));
       if (forks.length) branches.set(kind, forks);
       if (fruit.length) {
@@ -1112,22 +1180,35 @@ export function createTrees(T, scene, layout, compact, loader) {
   let lastX = Infinity,
     lastZ = Infinity,
     lastHeading = Infinity,
+    lastHeight = Infinity,
     lastSlope = 0;
-  function update(time, player, camera) {
+  let previousWinter = 0;
+  const pending = Array.from(winterModels.values());
+  function update(time, player, camera, winter = 0) {
+    const stage = Math.round(winter * 24);
+    if (winter > 0 && pending.length) pending.pop().prepare();
+    if (previousWinter !== stage) {
+      lastX = Infinity;
+      previousWinter = stage;
+    }
+    canopy?.update();
     clock.value = time;
     const heading = camera ? -camera.rotation.y : player.yaw || 0;
     const x = camera?.position.x ?? player.x,
       z = camera?.position.z ?? player.z;
-    const slope = viewSlope(camera);
+    const slope = viewSlope(camera),
+      altitude = Math.max(0, (camera?.position.y || 0) - 14);
     if (
       (x - lastX) ** 2 + (z - lastZ) ** 2 < 1 &&
       Math.abs(heading - lastHeading) < 0.12 &&
+      Math.abs(lastHeight - altitude) < 2 &&
       Math.abs(lastSlope - slope) < 0.06
     )
       return;
     lastX = x;
     lastZ = z;
     lastHeading = heading;
+    lastHeight = altitude;
     lastSlope = slope;
     const vx = Math.sin(heading),
       vz = -Math.cos(heading);
@@ -1136,7 +1217,7 @@ export function createTrees(T, scene, layout, compact, loader) {
     for (const tree of placements) {
       const dx = tree.x - x,
         dz = tree.z - z;
-      const d2 = dx * dx + dz * dz;
+      const d2 = dx * dx + dz * dz + altitude * altitude;
       const shift = tree.shift;
       if (d2 > (346 + 16 * shift) ** 2) continue;
       const dist = Math.sqrt(d2),
@@ -1152,23 +1233,40 @@ export function createTrees(T, scene, layout, compact, loader) {
     for (const band of bands)
       for (const tree of band) {
         const dist = tree.distance;
+        // Shed the crown in the same order in both directions. Wood,
+        // fruit, outer leaves and the skyline all switch on the same frame.
+        const shed = tree.cultivar > 0 && stage >= 10 + Math.round(10 * (tree.cultivar % 1));
+        if (shed) {
+          const skeleton = winterModels.get(tree.kind);
+          const mesh = skeleton.meshes[tree.level];
+          if (tree.level === 2) skeleton.prepare();
+          else skeleton.build(mesh.geometry, tree.level);
+          mesh.setMatrixAt(mesh.count, tree.transform);
+          mesh.setColorAt(mesh.count++, tree.color);
+          if (tree.level === 2) continue;
+        }
         if (tree.level === 2) {
           const i = distant.count++;
           distant.setMatrixAt(i, tree.transform);
           distant.setColorAt(i, tree.leafColor);
+          distant.geometry.attributes.seasonSeed.setX(i, tree.cultivar);
           frame.array.set(tree.atlas, 4 * i);
           continue;
         }
         for (const mesh of layers.get(tree.kind)[tree.level]) {
+          if (shed && mesh.material === materials.foliage) continue;
           const i = mesh.count++;
           mesh.setMatrixAt(i, tree.transform);
           mesh.setColorAt(i, mesh.material === materials.foliage ? tree.leafColor : tree.color);
+          if (mesh.material === materials.foliage) mesh.geometry.attributes.seasonSeed.setX(i, tree.cultivar);
         }
         // Keep a metre of margin beyond the shader's ten-metre falloff
         // so the culling update cannot expose a full-size leaf cluster.
+        if (shed) continue;
         if (dist < 11.25) {
           const tips = outerLeaves.get(tree.kind);
           tips.setMatrixAt(tips.count, tree.transform);
+          tips.geometry.attributes.seasonSeed.setX(tips.count, tree.cultivar);
           tips.setColorAt(tips.count++, tree.leafColor);
         }
         if (tree.fruit && dist < 17) {
@@ -1190,6 +1288,7 @@ export function createTrees(T, scene, layout, compact, loader) {
       if (!mesh.count) continue;
       upload(mesh.instanceMatrix, mesh.count);
       upload(mesh.instanceColor, mesh.count);
+      if (mesh.geometry.attributes.seasonSeed) upload(mesh.geometry.attributes.seasonSeed, mesh.count);
     }
   }
   function dispose() {
@@ -1204,6 +1303,11 @@ export function createTrees(T, scene, layout, compact, loader) {
       material.normalMap?.dispose();
       material.dispose();
     }
+    for (const { meshes } of winterModels.values()) {
+      meshes[2].material.map.dispose();
+      meshes[2].material.dispose();
+    }
+    bareWood.dispose();
     materials.tips.dispose();
     fruitSurface.dispose();
     root.clear();
@@ -1212,6 +1316,7 @@ export function createTrees(T, scene, layout, compact, loader) {
   return {
     update,
     labels,
+    climbs,
     grove: backdrop.map,
     perches() {
       const perches = [];
@@ -1233,8 +1338,8 @@ export function createTrees(T, scene, layout, compact, loader) {
     },
     colliders,
     dispose,
-    bakeShade(gl) {
-      canopy = bakeCanopy(gl, scene, layers, placements, materials.foliage.map, compact);
+    bakeShade(gl, climate) {
+      canopy = bakeCanopy(gl, scene, layers, placements, materials.foliage.map, compact, climate);
     },
     shadeGround: (field) => shadeGround(field, placements),
   };

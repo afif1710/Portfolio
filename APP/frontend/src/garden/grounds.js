@@ -3,7 +3,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { clamp, height, layout, shoreDistance } from './layout';
 import { rippleSlopes, waterShader } from './pond';
 import { viewSlope, upload } from './foliage';
-import { morning } from './sunlight';
+import { snowGLSL } from './snow';
 import textures from './data/textures.json';
 
 export function surfaceMaterials(loader) {
@@ -34,9 +34,10 @@ export function surfaceMaterials(loader) {
       'varying vec3 worldPoint;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n worldPoint=position;',
+        '#include <begin_vertex>\n worldPoint=position; transformed.y+=seasons.w*.029*smoothstep(.21,.93,position.y);',
       );
     shader.fragmentShader =
+      snowGLSL +
       'uniform sampler2D shoreRock, earth, blades; varying vec3 worldPoint;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
@@ -63,7 +64,17 @@ export function surfaceMaterials(loader) {
           field=mix(bank,field,smoothstep(.13,.83,worldPoint.y+.28*blade.r));
           field=mix(vec3(.012,.045,.033),field,smoothstep(-1.55,.14,worldPoint.y));
         }
-        diffuseColor.rgb=field;
+        field*=vec3(1.)+seasons.x*vec3(.22,.16,-.04)+seasons.z*vec3(.73,-.18,-.29);
+        diffuseColor.rgb=field*(1.-weather.z*.28);
+        if(seasons.w>0.){
+          float thaw=smoothstep(.30,.93,weather.z);
+          float depth=.58+skyState.y*.12+.46*variation.g+.43*(wear-.82)-.37*roots-.52*thaw;
+          float snow=seasons.w*smoothstep(.13,.68,worldPoint.y+tuft.r)*smoothstep(.04,.48,depth);
+          float press=imprint(p);
+          float relief=.85+.22*(wear-.8)+.23*bump.x+.14*blade.g;
+          vec3 drift=mix(vec3(.43,.55,.69),vec3(.75,.83,.91),smoothstep(.13,.96,depth))*relief;
+          diffuseColor.rgb=mix(diffuseColor.rgb,drift*(1.-.52*press),snow);
+        }
       }
     `,
       );
@@ -76,20 +87,53 @@ export function surfaceMaterials(loader) {
       shader.uniforms.edgeSoil = { value: maps.soil };
       shader.vertexShader =
         'attribute float verge; varying float shoulder;\n' +
-        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n shoulder=verge;');
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n shoulder=verge; float bank=smoothstep(.38,.78,verge); transformed.y+=seasons.w*(.018+(.044+.015*sin(position.x*2.4+position.z))*bank*(1.-.72*weather.z)-.104*smoothstep(.78,1.,verge));',
+        );
       shader.fragmentShader =
+        snowGLSL +
         'uniform sampler2D edgeSoil; varying float shoulder;\n' +
-        shader.fragmentShader.replace(
-          '#include <map_fragment>',
-          `
+        shader.fragmentShader
+          .replace(
+            '#include <map_fragment>',
+            `
           #include <map_fragment>
           vec3 grit=texture2D(edgeSoil,vMapUv*.83).rgb;
           float roughnessMask=texture2D(edgeSoil,vMapUv*.13).g;
           float age=smoothstep(.68,1.07,shoulder+.31*grit.r+.52*roughnessMask);
           diffuseColor.rgb*=.84+roughnessMask*1.37+.5*grit.r;
           diffuseColor.rgb=mix(diffuseColor.rgb,grit*vec3(.93,1.23,.79),age*.69);
+          float poolMask=1.-smoothstep(.044,.19,roughnessMask+.14*grit.r+.17*age);
+          float wet=weather.z*(.43+.57*poolMask);
+          diffuseColor.rgb*=1.-.57*wet;
+          float cover=0.;
+          if(seasons.w>0.){
+            // Traffic compacts the centre. Wind and grit break up the banks.
+            vec2 point=gardenPosition.xz;
+            float thaw=smoothstep(.3,.92,weather.z);
+            vec2 grains=texture2D(edgeSoil,point*.43).rg;
+            float shoulderNoise=roughnessMask*1.41+grit.g*.67+grains.g*.82-.21;
+            float drift=smoothstep(.26,.9,shoulder+shoulderNoise);
+            float depth=.29+drift*.5+shoulderNoise+.17*skyState.y-.48*thaw;
+            float pressure=imprint(point);
+            cover=seasons.w*smoothstep(-.12,.43,depth);
+            vec3 crust=mix(vec3(.28,.355,.43),vec3(.6,.69,.8),smoothstep(.01,.91,depth));
+            float spark=clamp(.86+.85*grit.r+.76*grains.r,.81,1.26);
+            float edge=smoothstep(.53,.91,shoulder+shoulderNoise*.32);
+            crust*=spark*(1.-.52*pressure)*(1.-.19*edge);
+            crust+=vec3(.11,.12,.14)*edge*(1.-edge);
+            diffuseColor.rgb=mix(diffuseColor.rgb,crust,cover);
+          }
         `,
-        );
+          )
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `
+          #include <roughnessmap_fragment>
+          roughnessFactor=mix(mix(roughnessFactor,.16,wet),.88,cover);
+        `,
+          );
     };
     mat.polygonOffset = true;
     mat.polygonOffsetFactor = -1;
@@ -148,7 +192,7 @@ function ground(scene, mat) {
       uv = [],
       verge = [],
       indices = [];
-    const count = 3;
+    const count = 8;
     function section(x, z, angle) {
       for (let k = 0; k <= count; k++) {
         const side = width * (k / count - 0.5);
@@ -386,7 +430,7 @@ function shoreStones(scene, material) {
   };
 }
 
-export function makeGrounds(scene, mat, gl) {
+export function makeGrounds(scene, mat, gl, climate) {
   const field = ground(scene, mat);
   const cull = visibleGround(field);
   const updateStones = shoreStones(scene, mat.rock);
@@ -427,6 +471,7 @@ export function makeGrounds(scene, mat, gl) {
   water.camera.layers.set(1);
   water.rotation.x = -Math.PI / 2;
   const uniforms = water.material.uniforms;
+  Object.assign(uniforms, climate.uniforms);
   uniforms.waveMap.value = rippleSlopes();
   water.material.transparent = true;
   water.material.depthWrite = false;
@@ -471,6 +516,9 @@ export function makeGrounds(scene, mat, gl) {
   const bow = { value: new T.Vector3() };
   return {
     field,
+    climate,
+    ambience,
+    sun,
     dusk: uniforms.dusk,
     moon: uniforms.moon,
     bow,
@@ -506,7 +554,7 @@ export function makeGrounds(scene, mat, gl) {
       const close = bank < 12;
       const underway = economy ? 0.093 : 0.052;
       const distant = (economy ? 0.24 : 0.13) * clamp(1 + bank / 30, 1, 4);
-      interval = close ? (travel ? underway : 0.135) : distant;
+      interval = s.flight?.altitude > 20 ? 0.22 : close ? (travel ? underway : 0.135) : distant;
       uniforms.clock.value = time;
       if (impacts) {
         uniforms.port.value.copy(impacts[0]);
@@ -540,7 +588,7 @@ export function makeGrounds(scene, mat, gl) {
         sun.target.position.z !== dz
       ) {
         sun.target.position.set(dx, 0, dz);
-        sun.position.copy(sun.target.position).add(morning);
+        sun.position.copy(sun.target.position).addScaledVector(climate.sun, 90);
         gl.shadowMap.needsUpdate = true;
         lastShadow = time;
       }

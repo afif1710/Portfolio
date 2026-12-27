@@ -313,3 +313,93 @@ export function glowWorm() {
   }
   return finish();
 }
+
+// A common articulated skeleton with distinct coats, hindquarters, ear
+// profiles and tails. The feet lie on y=0. The spine runs toward -Z.
+export function mammal(squirrel) {
+  const { oval, patch, rod, finish } = sculpt(false);
+  const fur = squirrel ? 0xac4b20 : 0xa07b58,
+    cream = 0xffedce;
+  const dusky = squirrel ? 0x682c17 : 0x72553d;
+  const coat = (x, y, z) => (y < -0.48 ? cream : y > 0.31 && z > 0.07 ? dusky : fur);
+  oval(body, [0, 89, 18], squirrel ? [51, 58, 114] : [80, 85, 145], coat, 17, 12, 0.19);
+  oval(body, [0, 103, -62], [52, 63, 76], coat, 12, 8, -0.25);
+  oval(6, [0, 148, -109], [54, 51, 63], (x, y, z) => (y < -0.48 ? cream : fur), 16, 10, 0.27);
+  oval(6, [0, 133, -149], [39, 32, 40], fur, 12, 8);
+  for (const sign of sides) {
+    oval(6, [sign * 15, 123, -169], [19, 17, 19], cream);
+    oval(6, [sign * 43, 157, -140], [12, 12, 13], dusky);
+    oval(6, [sign * 46, 158, -143], [10, 10, 11], 0x1a1010);
+    oval(6, [sign * 52, 162, -149], [2.9, 2.85, 3], 0xfffbf6, 6, 4);
+    for (let i = 0; i < 3; i++)
+      rod(
+        6,
+        [sign * 21, 124 + i * 3, -180],
+        [sign * (57 + i * 6), 118 + i * 7, -173 - i * 4],
+        0.57,
+        0.11,
+        0xf6e1ba,
+      );
+    patch(12, 12, 7, (u, v) => {
+      const a = TWOPI * u,
+        w = Math.sin(PI * v) ** 0.65;
+      const distance = squirrel ? 65 : 135;
+      const x = sign * (22 + v * (squirrel ? 9 : 29)) + Math.cos(a) * w * (squirrel ? 16 : 21);
+      const y = 173 + v * distance;
+      const z = -101 + v * (squirrel ? 12 : 52) + Math.sin(a) * w * 9;
+      const inside = Math.sin(a) < -0.61 && v > 0.12 && v < 0.88;
+      return [
+        [x, y, z],
+        inside ? (squirrel ? 0xd08056 : 0xd59287) : v > 0.82 ? dusky : fur,
+        0.92 + 0.17 * Math.cos(a),
+      ];
+    });
+    const hip = squirrel ? 38 : 52;
+    oval(9, [sign * hip, 67, 74], squirrel ? [27, 49, 42] : [39, 61, 62], fur, 12, 9, -0.55);
+    oval(9, [sign * hip, 17, 51], [21, 17, 54], (x, y, z) => (z < -0.55 ? cream : fur), 10, 6);
+    rod(10, [sign * 32, 84, -61], [sign * 34, 15, -94], 17, 10, fur);
+    oval(10, [sign * 34, 11, -102], [14, 11, 27], cream);
+  }
+  oval(6, [0, 136, -188], [10, 7, 6], squirrel ? 0x281719 : 0x693a35);
+  if (squirrel) {
+    // Bend the plume around an S-shaped spine, tapering to a pale tip.
+    patch(14, 23, 8, (u, v) => {
+      const a = u * TWOPI;
+      const width = (9 + 40 * Math.sin(PI * v) ** 0.69) * (0.94 + 0.08 * sin(u * 97 + v * 23));
+      const p = [
+        cos(a) * width,
+        74 + v * 272 + sin(a) * width * v,
+        101 + 115 * sin(v * PI * 0.98) + sin(a) * width * (1 - v) - v ** 4 * 75,
+      ];
+      return [p, v > 0.91 ? 0xe1aa71 : sin(a) > 0.3 ? 0xc66424 : dusky, 0.96 + 0.19 * sin(36 * u + v * 6)];
+    });
+  } else oval(8, [0, 103, 165], [34, 36, 41], cream);
+  return finish();
+}
+
+export function dragonfly() {
+  const { oval, rod, patch, finish } = sculpt(false);
+  oval(body, [0, 0, -9], [4.6, 4.6, 9], 0x087b83);
+  for (let i = 0; i < 9; i++) {
+    const z = i * 4.6 - 2;
+    rod(body, [0, 0, z], [0, 0, z + 4.7], 2.35 - i * 0.12, 1.87 - i * 0.11, i === 7 ? 0x14202a : 0x17abc1);
+  }
+  for (const side of sides) {
+    oval(body, [side * 2.7, 1, -18], [3.2, 3.3, 3.2], 0x0d4243);
+    for (let i = 0; i < 3; i++)
+      rod(body, [side * 2, -1, -9], [side * 7, -7, -17 + 3 * i], 0.48, 0.23, 0x151b22);
+    for (const back of [false, true]) {
+      patch(14, 4, back ? hind : fore, (u, v) => {
+        const width = (back ? 6 : 4.3) * sin(PI * u) ** 0.55;
+        const edge = v === 0 || v === 1 || (u > 0.82 && u < 0.95 && v < 0.35);
+        const pos = [
+          side * (2 + u * 46),
+          1.6 + sin(PI * v) * 0.54,
+          (back ? -5 + 15 * u : -12 - 8 * u) + (2 * v - 1) * width,
+        ];
+        return [pos, edge ? 0x395455 : 0xa9d5cf, 0.68 + 0.23 * sin(u * 47)];
+      });
+    }
+  }
+  return finish();
+}

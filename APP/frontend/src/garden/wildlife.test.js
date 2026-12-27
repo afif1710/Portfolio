@@ -115,7 +115,7 @@ test('day, night, reduced motion and disposal share the same habitat safely', ()
   ]);
   const models = (part) =>
     scene.children.filter(
-      (o) => o.isInstancedMesh && o.visible && o.geometry.attributes.part.array.includes(part),
+      (o) => o.isInstancedMesh && o.visible && o.geometry.attributes.part?.array.includes(part),
     );
   wildlife.update(0, camera, 0, true);
   expect(models(2)).toHaveLength(1);

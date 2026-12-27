@@ -1,3 +1,4 @@
+import { createFauna } from './fauna';
 import * as T from 'three';
 import { birdRoutes, bloomPosition, flash, flowerRoutes, nightFlight } from './habitats';
 import { butterfly, glowWorm, songbird } from './wildlifeModels';
@@ -97,10 +98,12 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
     far[i] = animalBatch(scene, butterfly(i, true), material, compact ? 10 : 16);
   }
   batches.worm = animalBatch(scene, glowWorm(), material, 12);
-  const all = [...Object.values(batches), ...Object.values(far)];
+
   const pose = new T.Object3D(),
     target = new T.Vector3(),
     view = new T.Vector3();
+  const fauna = createFauna(scene, trees, batches, material, pose, visibility);
+  const all = [...Object.values(batches), ...Object.values(far)];
   const p = pose.position;
   const birdFar = compact ? 33 : 41,
     bugFar = compact ? 10 : 14,
@@ -226,7 +229,7 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
     (near(p, camera, 7) ? batches : far)[kind].add(pose.matrix, flying, stroke, glance, alpha);
   }
 
-  function pollinate(route, time, camera, dusk, reduced) {
+  function pollinate(route, time, camera, dusk, reduced, insects) {
     phase(route, insectClock, reduced);
     const { leg, progress: u, seed, kind, wait } = route;
     const { from, to, side } = leg;
@@ -265,7 +268,7 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
     );
     pose.scale.setScalar(0.001 * (1.22 + 0.15 * cos(2 * seed)));
     pose.updateMatrix();
-    (near(p, camera, 4) ? batches : far)[kind].add(pose.matrix, 0, stroke, 0, alpha);
+    (near(p, camera, 4) ? batches : far)[kind].add(pose.matrix, 0, stroke, 0, alpha * insects);
   }
 
   return {
@@ -283,7 +286,7 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
       }
       return perch;
     },
-    update(time, camera, dusk, reduced) {
+    update(time, camera, dusk, reduced, climate) {
       const delta = Math.min(0.12, Math.max(0, time - lastTime));
       lastTime = time;
       if (!reduced) insectClock += delta * (1 - 0.43 * dusk);
@@ -305,8 +308,11 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
       for (const batch of all) batch.mesh.count = 0;
       const day = 1 - smooth(dusk, 0.05, 0.65);
       if (day > 0) for (const bird of localBirds) song(bird, reduced ? 0 : time, camera, day, reduced);
-      for (const route of localInsects) pollinate(route, time, camera, dusk, reduced);
-      const glowStrength = smooth(dusk, 0.62, 1);
+      fauna.update(time, camera, day, climate, reduced);
+      const insects = 1 - Math.max(climate?.seasons.w || 0, climate?.weather.x || 0);
+      if (insects > 0)
+        for (const route of localInsects) pollinate(route, time, camera, dusk, reduced, insects);
+      const glowStrength = smooth(dusk, 0.62, 1) * insects;
       if (!reduced && glowStrength > 0)
         for (const w of localWorms) {
           nightFlight(w, time, p);
@@ -332,6 +338,7 @@ export function createWildlife(scene, trees, flowers, compact, feeders) {
       for (const batch of all) batch.dispose();
       material.map.dispose();
       material.dispose();
+      fauna.dispose();
       glow.dispose();
     },
   };

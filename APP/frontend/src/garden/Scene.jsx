@@ -1,3 +1,7 @@
+import { buttons, hitControl } from './demos';
+import { makeLandmarks } from './landmarks';
+import { createClimate } from './climate';
+import { createAtmosphere } from './atmosphere';
 import React, { useEffect, useRef } from 'react';
 import * as T from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -13,7 +17,7 @@ import { createCraft } from './craft';
 import { createCollision } from './collision';
 import { makeGrounds, surfaceMaterials } from './grounds';
 import { makeStructures } from './structures';
-import { clamp, height, layout, walkingHeight } from './layout';
+import { clamp, height, layout, walkingHeight, launchField } from './layout';
 import { damp, impactMotion, instrument, step } from './motion';
 
 function closestLabel(trees, flowers, s, camera, vec, previous) {
@@ -69,16 +73,26 @@ function World({ game }) {
         };
       });
       const loader = new T.TextureLoader(manager);
+      const climate = keep(createClimate());
+      climate.update(game.choice, 0, game.reduced, game.onSky);
       const materials = surfaceMaterials(loader);
-      const grounds = keep(makeGrounds(scene, materials, gl));
+      const grounds = keep(makeGrounds(scene, materials, gl, climate));
       await yieldToBrowser();
       if (gone) return;
       const trees = keep(createTrees(T, scene, layout, compact, loader));
-      woodedHills(scene, trees.grove, materials.maps.lawn, materials.maps.rock, grounds.dusk);
+      const hills = woodedHills(
+        scene,
+        trees.grove,
+        materials.maps.lawn,
+        materials.maps.rock,
+        grounds.dusk,
+        climate,
+      );
       trees.shadeGround(grounds.field);
       await yieldToBrowser();
       if (gone) return;
       const structures = keep(makeStructures(scene, materials, grounds.field));
+      const landmarks = makeLandmarks(scene, materials, grounds, structures);
       const ducks = keep(createDucks(scene));
       const updateLights = linePaths(scene, structures, trees.colliders);
       await yieldToBrowser();
@@ -96,6 +110,11 @@ function World({ game }) {
         pointer.set((2 * (x - bounds.left)) / bounds.width - 1, 1 - (2 * (y - bounds.top)) / bounds.height);
         ray.setFromCamera(pointer, camera);
         ray.far = 11;
+        if (game.s.demo) {
+          const screen = structures.displays.find((entry) => entry.p === game.s.focus)?.screen;
+          const contact = screen && ray.intersectObject(screen, false)[0];
+          return contact ? hitControl(contact.uv) : -1;
+        }
         if (game.s.mode === 'walk' && ray.intersectObject(craft.bike, true).length) return 'bike';
         if (game.s.mode !== 'boat' && ray.intersectObject(craft.boat, true).length) return 'boat';
         const hit = ray.intersectObjects(screens, false)[0];
@@ -112,22 +131,38 @@ function World({ game }) {
       const wildlife = keep(createWildlife(scene, trees, flowers, compact, structures.feeders));
       await yieldToBrowser();
       if (gone) return;
-      trees.bakeShade(gl);
+      const atmosphere = createAtmosphere(scene, climate, grounds.dusk, trees, compact, grounds.lampMap);
+      trees.bakeShade(gl, climate);
       const lighting = keep(createEvening(scene, grounds, structures));
-      lighting.update(game.night, game.reduced, 1.2);
+      lighting.update(game.night, game.reduced, 1.2, true);
       await yieldToBrowser();
       if (gone) return;
-      // Only wait for the programs at the entrance. Queue the rest for
-      // compilation before the visitor moves so the first turn stays smooth.
+      // Queue the entrance first. A material used by several batches needs
+      // just one warm-up per geometry layout, including the mirror camera.
       structures.update(game.s);
       craft.update(game.s.time, game.s, camera);
       const visible = new Set();
       scene.traverseVisible((object) => visible.add(object));
       const gate = new T.Group(),
         later = new T.Group();
+      const prepared = new Set();
+      function queue(object, group) {
+        const material = object.material;
+        if (!material) return;
+        const key = [
+          material.id,
+          !!object.isInstancedMesh,
+          !!object.instanceColor,
+          !!object.geometry.attributes.tangent,
+          object.layers.mask,
+        ].join('/');
+        if (prepared.has(key)) return;
+        prepared.add(key);
+        group.children.push(object);
+      }
+      for (const object of visible) queue(object, gate);
       scene.traverse((object) => {
-        // Reference the original geometry without reparenting it.
-        if (object.material) (visible.has(object) ? gate : later).children.push(object);
+        if (!visible.has(object)) queue(object, later);
       });
       const compile = (group) => {
         grounds.prepareMirror(group);
@@ -166,6 +201,9 @@ function World({ game }) {
         }
       }
       world.current = {
+        climate,
+        hills,
+        atmosphere,
         trees,
         grounds,
         flowers,
@@ -176,6 +214,7 @@ function World({ game }) {
         ducks,
         craft,
         structures,
+        landmarks,
         collision,
         vec: new T.Vector3(),
         frames: 0,
@@ -257,9 +296,19 @@ function World({ game }) {
     const inAisle = w.lastSeat && Math.hypot(s.x - w.lastSeat.center.x, s.z - w.lastSeat.center.z) < 2;
     w.drop = game.reduced || !(s.seated || inAisle) ? seatDrop : damp(w.drop || 0, seatDrop, 8, dt);
     if (s.seated || !inAisle || w.drop < 0.001) w.lastSeat = s.seated;
-    const y =
-      (boat ? 0.98 : ground + (bike ? 1.55 : 1.64)) + (portrait && (bike || boat) ? 0.14 : 0) + bob - w.drop;
-    const back = game.intro ? clamp(4.45 / camera.aspect - 7, 0, 9) : portrait && (bike || boat) ? 0.145 : 0;
+    const y = s.flight
+      ? launchField.base + 1.83 + s.flight.altitude
+      : (boat ? 0.98 : ground + (bike ? 1.55 : 1.64)) +
+        (portrait && (bike || boat) ? 0.14 : 0) +
+        bob -
+        w.drop;
+    const back = s.flight
+      ? -0.79
+      : game.intro
+        ? clamp(4.45 / camera.aspect - 7, 0, 9)
+        : portrait && (bike || boat)
+          ? 0.145
+          : 0;
     camera.position.set(s.x - Math.sin(s.yaw) * back, y, s.z + Math.cos(s.yaw) * back);
     // Filter coarse pointer samples while rowing without delaying steering.
     const easeLook = boat && w.aboard && !game.reduced;
@@ -269,22 +318,23 @@ function World({ game }) {
     let pitch = game.intro
       ? 0.085
       : (boat || bike ? -0.12 : -0.077) + w.pitch + (boat || s.seated ? 0 : clamp(hill, -0.18, 0.18) * 0.65);
+    if (s.flight) pitch = w.pitch - 0.06 - (0.3 * s.flight.altitude) / 64;
     const deflection = bike && moving ? s.deflection : 0;
     let yaw = s.yaw + w.look + deflection;
     if (s.focus) {
       const p = s.focus;
       w.focus = game.reduced ? 1 : damp(w.focus, 1, 6, dt);
-      const dist = clamp(1.24 / Math.min(camera.aspect, 1.6) + 0.81, 2.21, 5.4);
+      const dist = Math.max(2.15, 1.36 / ((portrait ? 0.839 : 0.637) * camera.aspect) + 0.076);
       camera.position.lerp(
         w.vec.set(
           p.deskX - dist * Math.sin(p.yaw),
-          height(p.deskX, p.deskZ) + 1.81,
+          height(p.deskX, p.deskZ) + 1.71,
           p.deskZ + dist * Math.cos(p.yaw),
         ),
         w.focus,
       );
       yaw = p.yaw;
-      pitch = -0.014;
+      pitch = portrait ? -0.02 : -0.048;
     } else w.focus = 0;
     const fov = game.intro ? (portrait ? 72 : 61) : portrait ? 80 : 65;
     if (camera.fov !== fov) {
@@ -298,16 +348,22 @@ function World({ game }) {
       bike && moving ? (-s.steer * 0.062 * s.speed) / 6 : 0,
       'YXZ',
     );
-    w.trees.update(s.time, s, camera);
-    w.flowers.update(s.time, s, camera);
+    const tick = Math.min(delta, 0.1);
+    const changing = w.climate.update(game.choice, tick, game.reduced, game.onSky);
+    w.climate.follow(s, tick, game.reduced);
+    w.hills(camera);
+    w.trees.update(s.time, s, camera, w.climate.seasons.w);
+    w.flowers.update(s.time, s, camera, w.climate.seasons.w);
     w.meadow.update(s.time, camera);
     w.craft.update(s.time, s, camera, compression, deflection);
     w.structures.update(s);
+    w.landmarks.update(s, game.reduced);
     w.updateLights(s, camera);
-    w.lighting.update(game.night, game.reduced, Math.min(delta, 0.1));
+    w.lighting.update(game.night, game.reduced, tick, changing, s.flight?.altitude || 0);
     w.grounds.update(s.time, s, w.dim, camera, w.craft.impacts);
     w.ducks.update(s.time, s, game.reduced);
-    w.wildlife.update(s.time, camera, w.grounds.dusk.value, game.reduced);
+    w.wildlife.update(s.time, camera, w.grounds.dusk.value, game.reduced, w.climate);
+    w.atmosphere.update(camera, game.reduced);
     game.audio?.update(w);
     // Take ownership of the frame so the GPU never renders incomplete geometry.
     gl.render(scene, camera);
@@ -326,7 +382,44 @@ function World({ game }) {
       const screen = w.vec.set(p.x, p.y, p.z).project(camera);
       const x = clamp((0.5 + screen.x * 0.5) * w.width, 90, w.width - 90);
       const y = (0.5 - screen.y * 0.5) * w.height;
+      // Keep the entire label below the compact header and corner controls.
+      const compactHud = w.width <= 780 || w.height <= 550;
+      const corner = x < 218 || x > w.width - 218;
+      const limit = compactHud ? (corner ? 231 : 114) : 142;
+      game.marker.current.style.visibility =
+        screen.z < 0 || screen.z > 1 || y < limit || y > w.height - 48 ? 'hidden' : 'visible';
       game.marker.current.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) translate(-50%,-125%)';
+    }
+    // Keep keyboard focus rings and hover feedback on the physical
+    // screen. Compact layouts provide larger controls below the display.
+    const controls = game.demoControls.current;
+    if (!controls || w.width < 760 || w.height < 540) w.projected = null;
+    else if (
+      s.demo &&
+      (w.projected !== controls || w.controlWidth !== w.width || w.controlHeight !== w.height)
+    ) {
+      if (w.focus > 0.999) {
+        w.projected = controls;
+        w.controlWidth = w.width;
+        w.controlHeight = w.height;
+      }
+      const screen = w.structures.displays.find((entry) => entry.p === s.focus).screen;
+      const project = (u, v) =>
+        w.vec
+          .set((u / 1280 - 0.5) * 2.47, (0.5 - v / 720) * 1.39, 0)
+          .applyMatrix4(screen.matrixWorld)
+          .project(camera);
+      buttons.forEach(([left, top, width, height], i) => {
+        const a = project(left, top);
+        const x = ((1 + a.x) * w.width) / 2,
+          y = ((1 - a.y) * w.height) / 2;
+        const b = project(left + width, top + height);
+        const style = controls.children[i].style;
+        style.setProperty('--button-x', x + 'px');
+        style.setProperty('--button-y', y + 'px');
+        style.setProperty('--button-w', ((1 + b.x) * w.width) / 2 - x + 'px');
+        style.setProperty('--button-h', ((1 - b.y) * w.height) / 2 - y + 'px');
+      });
     }
     // A stationary exhibit needs crisp text even when the path needed a
     // lower render scale. Keep the previous travel budget for the way back.

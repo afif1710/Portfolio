@@ -1,0 +1,265 @@
+.climate-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  border-radius: 30px;
+  background: #102b21d9;
+  border: 1px solid #fff9;
+  color: #fff9e9;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 13px;
+  margin-right: 4px;
+}
+.climate-open svg:first-child {
+  width: 20px;
+  height: 20px;
+  color: #ffe2a6;
+}
+.climate-open[aria-expanded='true'],
+.climate-open:hover {
+  background: #234838;
+  border-color: #ffe2a6;
+}
+.climate-open[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.climate-sheet {
+  position: fixed;
+  z-index: 9;
+  isolation: isolate;
+  right: var(--pad);
+  top: calc(env(safe-area-inset-top) + 85px);
+  width: min(385px, calc(100vw - 2 * var(--pad)));
+  padding: 17px 20px 15px;
+  max-height: calc(100dvh - 100px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  color: #fff9e9;
+  border: 1px solid #f8edd250;
+  background: linear-gradient(145deg, #19382dfc, #102b22fa);
+  border-radius: 22px;
+  box-shadow: 0 14px 52px #051a1580;
+}
+.climate-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.climate-title h2 {
+  font: 500 27px/1.1 var(--serif);
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+.climate-title button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff11;
+}
+.climate-sheet fieldset {
+  padding: 0;
+  border: 0;
+  margin: 14px 0 0;
+  min-width: 0;
+}
+.climate-sheet legend {
+  padding: 0 0 7px;
+  color: #f2d5a3;
+  font:
+    600 11px/1.4 'DM Sans',
+    sans-serif;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+.climate-sheet fieldset div {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: 1fr 1.45fr 1fr;
+}
+.climate-sheet .pick-season div {
+  grid-template-columns: repeat(4, 1fr);
+}
+.climate-sheet .pick-weather div {
+  grid-template-columns: repeat(6, 1fr);
+}
+.climate-sheet fieldset button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 47px;
+  gap: 6px;
+  font:
+    600 13px/1.2 'DM Sans',
+    sans-serif;
+  background: #ffffff0b;
+  border-radius: 12px;
+  border: 1px solid #ffffff28;
+}
+.climate-sheet .pick-season button {
+  flex-direction: column;
+  min-height: 68px;
+  font-size: 12px;
+}
+.climate-sheet .pick-weather button {
+  grid-column: span 2;
+}
+.climate-sheet .pick-weather button:nth-last-child(-n + 2) {
+  grid-column: span 3;
+}
+.climate-sheet fieldset svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.7;
+}
+.climate-sheet .pick-season svg {
+  width: 23px;
+  height: 23px;
+}
+.climate-sheet [data-option='spring'] svg {
+  color: #fabec8;
+}
+.climate-sheet [data-option='summer'] svg {
+  color: #b9dd8b;
+}
+.climate-sheet [data-option='autumn'] svg {
+  color: #ffae68;
+}
+.climate-sheet [data-option='winter'] svg {
+  color: #b6def9;
+}
+.climate-sheet fieldset button[aria-pressed='true'] {
+  color: #143827;
+  background: #fff4d9;
+}
+.climate-sheet [aria-pressed='true'] svg {
+  color: inherit;
+}
+.climate-sheet fieldset .chosen {
+  display: none;
+}
+.climate-sheet .pick-season .chosen {
+  display: block;
+  position: absolute;
+  right: 6px;
+  top: 5px;
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.8;
+}
+.climate-sheet button:hover {
+  border-color: #ffe4a7;
+}
+.climate-sheet p {
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 13px 0 0;
+  color: #d3dfd5;
+}
+@media (max-width: 690px), (min-width: 1131px) and (max-width: 1210px) {
+  .climate-open span {
+    display: none;
+  }
+  .climate-open {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+}
+@media (max-width: 690px) {
+  .climate-sheet {
+    top: calc(env(safe-area-inset-top) + 68px);
+    max-height: calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    right: 10px;
+    width: min(370px, 100vw - 20px);
+    padding: 12px 14px;
+  }
+  .climate-open {
+    margin-right: 0;
+    padding: 5px 7px;
+    gap: 2px;
+    min-width: 42px;
+  }
+  .climate-sheet fieldset {
+    margin-top: 10px;
+  }
+  .climate-sheet fieldset button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 390px) {
+  .climate-open svg:last-child {
+    width: 10px;
+  }
+  .climate-open {
+    padding-inline: 4px;
+  }
+  .climate-sheet .pick-light button {
+    flex-direction: column;
+    min-height: 54px;
+    gap: 3px;
+  }
+}
+@media (max-height: 550px) {
+  .climate-sheet {
+    top: max(6px, env(safe-area-inset-top));
+    right: 10px;
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 10px 15px;
+  }
+  .climate-sheet fieldset {
+    margin-top: 5px;
+  }
+  .climate-sheet .pick-season button {
+    min-height: 50px;
+    gap: 2px;
+  }
+  .climate-sheet p {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 1250px) {
+  .top.at-gate nav {
+    display: none;
+  }
+  .top.at-gate .tools > .circle:last-child {
+    display: inline-flex;
+  }
+}
+@media (max-width: 1130px) {
+  .top nav {
+    display: none;
+  }
+  .top .tools > .circle:last-child {
+    display: inline-flex;
+  }
+}
+@media (max-width: 390px) {
+  .top:not(.at-gate) .identity small {
+    display: none;
+  }
+  .top:not(.at-gate) .identity {
+    font-size: 19px;
+  }
+  .top .tools {
+    gap: 2px;
+  }
+}
+@media (max-width: 355px) {
+  .top .identity {
+    font-size: 18px;
+  }
+  .top:not(.at-gate) .tools > .circle,
+  .top .tools > .climate .climate-open {
+    width: 36px;
+    min-width: 36px;
+  }
+  .top .tools {
+    gap: 0;
+  }
+}

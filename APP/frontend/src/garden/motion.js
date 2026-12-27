@@ -8,6 +8,8 @@ import {
   heading,
   gazebos,
   height,
+  launchField,
+  stoneAt,
   perimeter,
   route,
   shoreDistance,
@@ -47,6 +49,9 @@ export function startState() {
     trip: null,
     message: '',
     until: 0,
+    flight: null,
+    stone: -1,
+    demo: null,
     seated: null,
     moored: first.id,
     auto: false,
@@ -77,10 +82,23 @@ export function stopMotion(s) {
 }
 export function visit(s, p, mode = 'walk') {
   stopMotion(s);
-  Object.assign(s, pose(p), { mode, seated: null, trip: null, focus: null, message: '', stationary: 0 });
+  Object.assign(s, pose(p), {
+    mode,
+    flight: null,
+    stone: -1,
+    chime: null,
+    demo: null,
+    seated: null,
+    trip: null,
+    focus: null,
+    message: '',
+    stationary: 0,
+  });
   // Frame the roof as well as the entrance on a map visit. Normal look
   // controls resume immediately, and pedalling eases the gaze back down.
   if (p.kind === 'gazebo') s.pitch = mode === 'bike' ? 0.21 : 0.165;
+  if (p.kind === 'trail') s.pitch = { court: 0.22, balloon: 0.41, stones: -0.34, falls: 0.08 }[p.id];
+  if (p.kind === 'trail' && p !== launchField) note(s, p.caption);
   if (mode === 'bike') s.bike = pose(s);
 }
 // The back cushion faces out through the open bay. Stand in the middle
@@ -110,7 +128,7 @@ export function stand(s) {
   visit(s, { ...center, yaw: yaw + Math.PI });
 }
 export function mount(s, canStand) {
-  if (s.seated) return;
+  if (s.seated || s.flight) return;
   if (s.mode === 'boat') return;
   if (s.mode === 'bike') {
     const pos = pose(s);
@@ -161,6 +179,7 @@ export function crossing(s, point) {
   return line;
 }
 export function setTrip(s, point) {
+  if (s.flight) visit(s, launchField);
   stand(s);
   const line = s.mode === 'boat' ? crossing(s, point) : route(s, point);
   s.trip = { point, line };
@@ -276,6 +295,38 @@ function strike(s, hit) {
   }
 }
 
+export function balloonRide(s, reduced = false) {
+  if (s.flight) {
+    visit(s, launchField);
+    return;
+  }
+  if (s.mode === 'boat' || distance(s, launchField.center) > 8.6) return;
+  if (s.mode === 'bike') s.bike = { ...launchField.world(2.8, 4), yaw: launchField.yaw - 0.7 };
+  visit(s, { ...launchField.center, yaw: launchField.yaw - Math.PI });
+  s.flight = { elapsed: 0, altitude: 0, reduced };
+  if (reduced) fly(s, 0, 0, 0);
+}
+// The same path is sampled at any frame rate. Ease vertically before
+// leaving the meadow and finish the circuit before losing altitude.
+function fly(s, turn, tilt, dt) {
+  const flight = s.flight;
+  flight.elapsed += dt;
+  const time = flight.reduced ? 43 : flight.elapsed;
+  if (time >= 94) {
+    balloonRide(s);
+    return;
+  }
+  const h = clamp(Math.min(time, 94 - time) / 14, 0, 1);
+  flight.altitude = 64 * h * h * (3 - 2 * h);
+  const t = clamp((time - 14) / 66, 0, 1);
+  const arc = t * t * (3 - 2 * t) * Math.PI;
+  const drift = Math.sin(arc) ** 2;
+  s.x = launchField.center.x - 74 * drift + 34 * Math.sin(2 * arc);
+  s.z = launchField.center.z - 145 * drift;
+  s.steer = damp(s.steer, turn, 9, dt);
+  s.yaw += s.steer * dt * 1.22;
+  s.pitch = clamp(s.pitch + tilt * dt * 0.69, -0.83, 0.9);
+}
 export function step(s, input, dt, move) {
   s.time += dt;
   if (s.focus) return;
@@ -288,6 +339,11 @@ export function step(s, input, dt, move) {
   }
   const accel = Number(input.forward) - Number(input.back);
   const turn = clamp(Number(input.right) - Number(input.left) + input.turn, -1, 1);
+  if (s.flight) {
+    input.pace = 0;
+    fly(s, turn, accel, dt);
+    return;
+  }
   if (s.seated) {
     input.pace = 0;
     s.steer = damp(s.steer, turn, 10, dt);
@@ -342,12 +398,17 @@ export function step(s, input, dt, move) {
     s.look = damp(s.look, 0, 3, dt);
     s.pitch = damp(s.pitch, 0, 2, dt);
   }
+  const key = stoneAt(s.x, s.z);
+  if (key >= 0 && key !== s.stone) s.chime = { index: key, time: s.time };
+  s.stone = key;
   guide(s);
 }
 export function nearby(s) {
+  if (s.flight) return launchField;
   if (s.seated) return s.seated;
   if (s.mode === 'boat') return docks.find((d) => distance(s, { x: d.boatX, z: d.boatZ }) < 7.5);
   return (
+    (distance(s, launchField.center) < 8.6 && launchField) ||
     docks.find((d) => distance(s, d) < 6) ||
     stops.find((p) => Math.hypot(s.x - p.deskX, s.z - p.deskZ) < 9.5) ||
     gazebos.find((site) => {
@@ -372,6 +433,7 @@ export function instrument(s) {
     boat: { ...s.boat },
     near: nearby(s),
     seated: s.seated,
+    altitude: s.flight ? Math.round(s.flight.altitude) : null,
     message: s.until > s.time ? s.message : '',
     auto: s.auto,
     target: trip?.point,

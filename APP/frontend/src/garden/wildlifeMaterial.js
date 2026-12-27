@@ -24,11 +24,33 @@ export function wildlifeMaterial() {
           '#include <beginnormal_vertex>',
           `
       #include <beginnormal_vertex>
-      markings=vec2(step(4.5,part)*pose.z,step(2.5,part)-step(4.5,part));
+      markings=vec2(float(part==5.)*pose.z,step(2.5,part)-step(4.5,part));
       ventralSide=sign(position.x);
       vec3 point=mix(position,extended,pose.x);
       objectNormal=normalize(mix(normal,extendedNormal,pose.x));
-      if(part==1.){
+      if(part>=6.){
+        // Small mammals use the same pose buffer. A head turn carries
+        // the eyes and ears with it and the hind legs fold on landing.
+        if(part==6. || part==7.){
+          mat2 look=turnJoint(pose.z);
+          point.xz=look*(point.xz+vec2(0.,100.))-vec2(0.,100.);
+          objectNormal.xz=look*objectNormal.xz;
+          if(part==7.){
+            mat2 flick=turnJoint(pose.y*.47+pose.z*sign(point.x)*.35);
+            point.yz=vec2(168.,-98.)+flick*(point.yz-vec2(168.,-98.));
+            objectNormal.yz=flick*objectNormal.yz;
+          }
+        }else if(part==8.){
+          mat2 flick=turnJoint(pose.z*.94);
+          point.xy=flick*(point.xy-vec2(0.,87.))+vec2(0.,87.);
+          objectNormal.xy=flick*objectNormal.xy;
+        }else{
+          vec2 joint=vec2(68.,part==9.?74.:-64.);
+          mat2 stepLeg=turnJoint(pose.y*(part==9.?-.79:.68));
+          point.yz=joint+stepLeg*(point.yz-joint);
+          objectNormal.yz=stepLeg*objectNormal.yz;
+        }
+      }else if(part==1.){
         mat2 glance=turnJoint(pose.z);
         point.xz=glance*(point.xz+vec2(0.,35.))-vec2(0.,35.);
         objectNormal.xz=glance*objectNormal.xz;

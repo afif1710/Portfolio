@@ -1,4 +1,4 @@
-import { clamp, layout, onTerrace, shoreDistance } from './layout';
+import { clamp, layout, falls, court, onTerrace, shoreDistance } from './layout';
 import clips from './soundClips.json';
 import { impactBuffer } from './impact';
 
@@ -38,7 +38,7 @@ export function movementSounds(play, loop) {
         if (force > 0.28) play('stand', 0.12 * force, pan, between(0.81, 0.93));
       }
     }
-    const moving = moved > 0.001 && moved < 1.6 && mode === s.mode && !s.seated && !s.focus;
+    const moving = moved > 0.001 && moved < 1.6 && mode === s.mode && !s.seated && !s.focus && !s.flight;
     if (mode && mode !== s.mode && !boat && mode !== 'boat' && moved < 3 && !s.seated) {
       play('stand', 0.095, bike ? 0.22 : -0.22, bike ? 1 : 0.86);
     }
@@ -50,16 +50,27 @@ export function movementSounds(play, loop) {
     z = s.z;
     mode = s.mode;
 
-    const bank = clamp(1 - shoreDistance(x, z) / 21, 0, 1);
+    const bank = s.flight
+      ? 0
+      : clamp(
+          Math.max(
+            1 - shoreDistance(x, z) / 21,
+            1.42 - Math.hypot(x - falls.center.x, z - falls.center.z) / 12,
+            1 - Math.hypot(x - court.center.x, z - court.center.z) / 11,
+          ),
+          0,
+          1.35,
+        );
     loop('shore', bank * bank * (boat ? 0.078 + speed * 0.008 : 0.072), 0.93 + (boat ? speed * 0.038 : 0));
+    const shelter = 1 - 0.69 * Math.max(world.climate?.weather.x || 0, world.climate?.seasons.w || 0);
     if (now > lastCall) {
       if (night) {
-        play('cricket', 0.079, between(-0.65, 0.65), between(0.83, 1.01));
+        play('cricket', 0.079 * shelter, between(-0.65, 0.65), between(0.83, 1.01));
       } else {
         const perch = world.wildlife.nearbyPerch(x, z);
         const pan = perch ? panTo(s, perch.x, perch.z) : between(-0.58, 0.58);
         const volume = perch ? 0.168 - Math.hypot(x - perch.x, z - perch.z) * 0.002 : 0.086;
-        play('bird', volume, pan, between(0.91, 1.04));
+        play('bird', volume * shelter, pan, between(0.91, 1.04));
       }
       lastCall = now + (night ? between(5, 11) : between(4, 9));
     }
@@ -158,6 +169,39 @@ export function ambience(game, unavailable) {
       layer.rate = rate;
     }
   }
+  // Short exponentially decaying drops over a soft bed of distant rain.
+  // Allocate only on the first shower and use the existing mute/fade bus.
+  function rainLayer() {
+    const rate = 22050,
+      frames = rate * 4;
+    const buffer = ctx.createBuffer(2, frames, rate);
+    for (let side = 0; side < 2; side++) {
+      const data = buffer.getChannelData(side);
+      let last = 0;
+      for (let i = 0; i < frames; i++) {
+        last = 0.67 * last + 0.33 * (Math.random() - 0.5);
+        data[i] = 0.41 * last;
+      }
+      for (let drop = 0; drop < 420; drop++) {
+        const start = Math.floor(Math.random() * frames);
+        const a = 0.096 + 0.25 * Math.random() ** 4;
+        const decay = 0.94 + Math.random() * 0.053;
+        let level = a;
+        for (let j = 0; j < 350; j++) {
+          data[(start + j) % frames] += level * (Math.random() - 0.5);
+          level *= decay;
+        }
+      }
+    }
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    gain.gain.value = 0;
+    source.connect(gain).connect(master);
+    source.start();
+    layers.rain = { source, gain };
+  }
   function daylight() {
     loop('canopy', game.night ? 0 : 0.104);
     loop('evening', game.night ? 0.029 : 0);
@@ -241,11 +285,42 @@ export function ambience(game, unavailable) {
     source.start(0, offset, length);
   }
 
+  // Each stone strikes a single key. The upper partials die away first.
+  let lastKey;
+  function strike(key) {
+    const t = ctx.currentTime,
+      frequency = [220, 246.94, 277.18, 329.63, 369.99, 440, 493.88, 554.37, 659.25][key];
+    for (const [partial, gain, duration] of [
+      [1, 0.087, 2.25],
+      [2.002, 0.034, 1.25],
+      [3.006, 0.014, 0.48],
+      [5.026, 0.006, 0.15],
+    ]) {
+      const oscillator = ctx.createOscillator(),
+        envelope = ctx.createGain();
+      oscillator.frequency.value = frequency * partial;
+      envelope.gain.setValueAtTime(0, t);
+      envelope.gain.linearRampToValueAtTime(gain, t + 0.008);
+      envelope.gain.exponentialRampToValueAtTime(0.00004, t + duration);
+      oscillator.connect(envelope).connect(master);
+      oscillator.start(t);
+      oscillator.stop(t + duration + 0.02);
+    }
+  }
   const score = movementSounds(play, loop);
   return {
     update(world) {
+      if (lastKey !== game.s.chime) {
+        lastKey = game.s.chime;
+        if (lastKey && !quiet && ctx.state === 'running' && game.s.time - lastKey.time < 0.12)
+          strike(lastKey.index);
+      }
       if (quiet || ctx.currentTime < nextUpdate) return;
       nextUpdate = ctx.currentTime + 0.045;
+      const rain = world.climate.weather.x;
+      if (rain > 0.005 && !layers.rain) rainLayer();
+      loop('rain', rain * (game.s.seated ? 0.081 : 0.135));
+      loop('canopy', game.night ? 0 : 0.104 * (1 - 0.59 * Math.max(rain, world.climate.seasons.w)));
       score(game.s, world, game.night, ctx.currentTime);
     },
     sync(paused) {

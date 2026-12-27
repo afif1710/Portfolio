@@ -1,6 +1,7 @@
+import { court, falls, chimes, brook, launchField } from './layout';
 import { detailLevel, upload, samplePigmentAtlas, shadeFolds, viewSlope } from './foliage';
 import { surfaceGLSL } from './waves';
-import { sunGLSL } from './sunlight';
+import { contactGLSL } from './climate';
 import textures from './data/textures.json';
 const ASSETS = '/garden/botany/';
 const TAU = Math.PI * 2;
@@ -64,6 +65,11 @@ const plants = [
   ['Wild shrub', 'scan', 1.12],
   ['Meadow shrub', 'scan', 0.5],
   ['Ground cover', 'scan', 0.27],
+  // The courtyard cultivars stay modelled in three dimensions inside
+  // the walls. They have no entries in the distant border atlas.
+  ['Blue poppy', 'poppy', 0.81, 0.07, '#69bafa', 5],
+  ['Black tulip', 'tulip', 0.63, 0.063, '#51203c', 6],
+  ['Chocolate cosmos', 'daisy', 0.77, 0.054, '#8f2830', 8],
 ].map(([name, form, height, radius, tint, count]) => ({ name, form, height, radius, tint, count }));
 
 // All surfaces share a texture atlas. Each blade has a crease, a slight twist
@@ -819,7 +825,7 @@ function plantGarden(layout, trunks, lanterns) {
         lights.get(key).push(lamp);
       }
   }
-  function add(id, x, y, z, scale, canLabel = true) {
+  function add(id, x, y, z, scale, canLabel = true, planted = false) {
     const key = binKey(Math.floor(x / BIN), Math.floor(z / BIN));
     let bin = bins.get(key);
     if (!bin) {
@@ -854,7 +860,7 @@ function plantGarden(layout, trunks, lanterns) {
           along > 2.2 && along < 10.7 && Math.abs(dx * Math.cos(d.boatYaw) + dz * Math.sin(d.boatYaw)) < 1.88
         );
       });
-    if (channel || layout.onTerrace(x, z, 0.24)) {
+    if (channel || (!planted && layout.reserved(x, z, 0.18)) || layout.onTerrace(x, z, 0.24)) {
       rand();
       return;
     }
@@ -1138,6 +1144,42 @@ function plantGarden(layout, trunks, lanterns) {
       add(id, px, layout.height(px, pz) - 0.044, pz, scale, false);
     }
   }
+  function sow(site, id, u, v, size = 1) {
+    const { x, z } = site.world(u, v);
+    add(id, x, layout.height(x, z) - 0.02, z, size * (0.82 + rand() * 0.4), true, true);
+  }
+  const groups = [29, 30, 21, 7, 24, 34, 22, 28, 38];
+  for (let i = 0; i < 435; i++) {
+    const a = rand() * TAU,
+      r = 5.15 + rand() * 2.28,
+      u = r * Math.sin(a),
+      v = r * Math.cos(a);
+    if (v < 0 || Math.abs(u) > 1.65)
+      sow(court, groups[Math.floor((a / TAU) * groups.length)], u, v, 0.9 + (r - 5) * 0.29);
+  }
+  for (let i = 0; i < 9; i++) {
+    const a = 0.54 + 0.65 * i;
+    for (let j = 0; j < 8; j++) {
+      const angle = a + rand() * 0.36,
+        r = 5.16 + rand() * 0.47;
+      sow(court, 55 + (i % 3), Math.sin(angle) * r, Math.cos(angle) * r, 1.34);
+    }
+  }
+  for (const side of [-1, 1])
+    for (let i = 0; i < 65; i++) {
+      const x = rand() * 17 - 8;
+      if (Math.abs(x) > 1.9) sow(falls, [0, 39, 52][i % 3], x, brook(x) + side * (3.5 + rand() * 1.65), 1.1);
+      if (i < 19) {
+        const u = side * (2.44 + rand() * 3.65),
+          v = 7.27 + rand() * 1.16 - u * u * 0.04;
+        sow(court, i % 3 ? 51 : 0, u, v, 1.02 + rand() * 0.54);
+        sow(falls, 0, -5.73 - rand() * 2.9, side * (2.8 + rand() * 2.52) - 1.8, 1.9);
+      }
+      const z = rand() * 9.6 - 4.8;
+      sow(chimes, z > 1 ? 22 : z > -2 ? 38 : 29, side * (1.45 + rand() * 1.4), z, 0.73);
+      const a = rand() * 2.6 + 0.54;
+      sow(launchField, i % 3 ? 7 : 24, side * Math.sin(a) * 6.5, Math.cos(a) * 6.5 + rand(), 0.98);
+    }
   return { bins, labels };
 }
 
@@ -1167,26 +1209,41 @@ function distantShape(T, capacity) {
   return g;
 }
 
+// Winter beds retain woody shrubs, hellebores, grass seed heads and reeds.
+// Cut back the summer display, leaving low tufts at some of the same roots.
+function perennial(id) {
+  return id === 0 || id === 3 || id === 18 || id === 30 || (id >= 39 && id <= 41) || (id >= 51 && id <= 54);
+}
 function swaying(material, clock, mode, hull) {
   const far = mode === 'distant';
   material.customProgramCacheKey = () => mode;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.plantTime = clock;
-    let source = 'uniform float plantTime;\n' + shader.vertexShader;
+    let source = contactGLSL + 'uniform float plantTime;\n' + shader.vertexShader;
     if (hull) {
       shader.uniforms.hull = hull;
       source = 'uniform vec4 hull;\n' + source;
     }
     // The border atlas stores unlit pigment from the same specimens as
     // the close meshes. Carry stem height in metres through both paths.
-    source = 'varying float plantHeight;\n' + source;
-    shader.fragmentShader = 'varying float plantHeight;\n' + shader.fragmentShader;
+    source = 'varying float plantHeight,catchment;\n' + source;
+    shader.fragmentShader = 'varying float plantHeight,catchment;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
       `
       #include <color_fragment>
       float exposure=smoothstep(-.15,.75,plantHeight);
-      diffuseColor.rgb*=mix(vec3(.46,.54,.51),vec3(1.24,1.16,1.08),exposure);`,
+      diffuseColor.rgb*=mix(vec3(.46,.54,.51),vec3(1.24,1.16,1.08),exposure);
+      diffuseColor.rgb*=1.+seasons.z*vec3(.27,-.12,-.18)+seasons.x*vec3(.15,.05,.1);
+      if(seasons.w>0.){
+        float heightFactor=smoothstep(.04,.55,plantHeight);
+        float load=seasons.w*(1.-.77*smoothstep(.3,.92,weather.z));
+        float frost=smoothstep(.49,.98,catchment*.78+heightFactor*.26+.14*skyState.y);
+        float luma=dot(diffuseColor.rgb,vec3(.28,.58,.14));
+        vec3 dormant=mix(diffuseColor.rgb,vec3(1.24,.94,.61)*luma,seasons.w*.69);
+        vec3 ice=vec3(.61,.71,.81)*(.39+.41*heightFactor+min(.32,luma*.74));
+        diffuseColor.rgb=mix(dormant,ice,load*frost*.87);
+      }`,
     );
     if (far) {
       samplePigmentAtlas(shader);
@@ -1199,7 +1256,7 @@ function swaying(material, clock, mode, hull) {
         `
         vec2 tile=vMapUv*3.;
         float petal=${mode === 'shrub' ? '0.' : 'step(2.,tile.x)*step(1.,tile.y)*step(tile.y,2.)'};
-        vec3 sunDir=mat3(viewMatrix)*${sunGLSL};
+        vec3 sunDir=mat3(viewMatrix)*gardenSun;
         float facing=dot(normal,sunDir);
         float scatter=max(0.,-facing);
         outgoingLight=outgoingLight*mix(.8,.62,petal)+diffuseColor.rgb*
@@ -1244,6 +1301,9 @@ function swaying(material, clock, mode, hull) {
       float breeze=sin(phase-1.28*plantTime)+.28*sin(phase*3.7-3.45*plantTime);
       float habit=sin(root.x*4.1-root.y*8.3);
       plantHeight=${far ? 'position.y*slot.w+slot.z' : 'position.y'};
+      // Snow settles on the upper surfaces. Object-space normals keep it
+      // fixed to the blade when a viewer walks around it or wind bends it.
+      catchment=${far ? '.53+.22*habit' : 'abs(normal.y)'}+.13*habit;
       vColor.rgb*=1.+.12*habit+.09*sin(root.x*1.17+root.y*1.3);
       float stem=max(0.,plantHeight);
       vec2 axis=normalize(instanceMatrix[0].xz);
@@ -1262,7 +1322,15 @@ function swaying(material, clock, mode, hull) {
         float press=1.-smoothstep(.72,1.4,clearance);
         transformed.y+=(swash-.88*press)/max(.5,instanceMatrix[1].y);
       `
-          : ''
+          : `
+        if(response.w>0. && distance(root,track.xy)<3.5) {
+          vec2 push=brushOffset(root);
+          vec2 sideways=vec2(-axis.y,axis.x);
+          transformed.xz+=vec2(dot(push,axis),dot(push,sideways))*
+            (.39*min(stem,1.1)/max(.06,length(instanceMatrix[0].xz)));
+          transformed.y-=min(.22,length(push)*.17)*stem;
+        }
+        `
       }
     `,
     );
@@ -1321,7 +1389,12 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     const range =
       (water ? 8.3 : id >= 51 ? 5.25 : Math.min(6, Math.max(3.45, 165 / Math.sqrt(cost)))) *
       (compact ? 0.81 : 1);
-    const model = batch(g, water ? pond : id >= 51 ? shrub : detail, compact ? 290 : 480);
+    const special = id >= 55;
+    const model = batch(
+      g,
+      water ? pond : id >= 51 && !special ? shrub : detail,
+      special ? 32 : compact ? 290 : 480,
+    );
     if (water) model.layers.enable(1);
     // Keep large flowers in 3D after their seeds and folds become smaller
     // than a pixel. Reusing the seed holds the same heads on the same stems.
@@ -1356,12 +1429,28 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     return { model, middle, w, h, center, range: fullRange, middleRange, radius, top: max.y };
   });
   const reach = compact ? 69 : 92;
-  function write(p, distance) {
-    const { x, y, z, id, cos, sin, sy, red, green, blue, lod } = p;
-    if (distance > reach * lod) return;
+  function write(p, distance, winter) {
+    const { x, y, z, red, green, blue, lod } = p;
+    let { id, cos, sin, sy } = p;
+    if (distance > reach * lod || (id >= 55 && distance > 24)) return;
+    if (winter > 0 && !perennial(id)) {
+      // lod is fixed for the lifetime of each stem, independent of the view.
+      const seed = (lod - 0.87) / 0.26;
+      const phase = Math.min(1, Math.max(0, (winter - 0.3 * seed) * 1.43));
+      const rest = phase > 0.64;
+      if (rest) {
+        if (floating(id) || seed < 0.34) return;
+        id = seed > 0.91 ? 39 : seed > 0.78 ? 40 : seed > 0.57 ? 3 : 54;
+      }
+      const size = rest ? (phase - 0.64) * 2.48 : 1 - phase / 0.64;
+      if (size < 0.025) return;
+      cos *= size;
+      sin *= size;
+      sy *= size;
+    }
     const { model, middle, w, h, center, range, middleRange } = species[id];
     p.level = detailLevel(p.level, distance, range * lod, middleRange * lod, 0.32);
-    const chosen = p.level === 0 ? model : p.level === 1 ? middle : null;
+    const chosen = p.level === 0 ? model : p.level === 1 || id >= 55 ? middle || model : null;
     tint.setRGB(red, green, blue);
     if (chosen && chosen.count < chosen.instanceMatrix.count) {
       matrix.set(cos, 0, sin, x, 0, sy, 0, y, -sin, 0, cos, z, 0, 0, 0, 1);
@@ -1376,7 +1465,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     borders.setMatrixAt(i, matrix);
     borders.setColorAt(i, tint);
   }
-  function paint(bins, x, z, yaw, slope = 0, camera) {
+  function paint(bins, x, z, yaw, slope = 0, camera, winter) {
     // Skip clumps below the lower screen edge, especially when the
     // rider is looking straight ahead over a low border. Include the
     // camera movement until the next batch, and the full wind envelope.
@@ -1388,7 +1477,8 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     // A low bed beside the rider can lie outside the left/right planes
     // even when its roots are inside the wider cone used by tall plants.
     const halfWidth = camera ? Math.tan((camera.fov * Math.PI) / 360) * camera.aspect : Infinity;
-    const tilt = Math.abs(Math.sin(pitch));
+    const tilt = Math.sin(pitch),
+      straight = Math.cos(pitch);
     const sideScale = Math.hypot(1, halfWidth);
     for (const mesh of batches) mesh.count = 0;
     const forwardX = Math.sin(yaw),
@@ -1424,12 +1514,18 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
               const top = plant.y + spec.top * plant.sy;
               if (run > 0 && top + run * sight < eye) continue;
               const lateral = Math.abs(dx * forwardZ - dz * forwardX);
-              const vertical = Math.max(Math.abs(plant.y - eye), Math.abs(top - eye)) + 0.5;
-              const projected = Math.max(0, forward) + (tilt + 0.1) * vertical;
-              if (lateral > halfWidth * projected + sideScale * margin + (roll + 0.08) * (vertical + d))
-                continue;
+              // The signed pitch matters. When the eye looks up, low plants
+              // beside the camera recede behind its side planes. Retain a
+              // margin for the maximum turn, roll and step between batches.
+              const low = plant.y - eye - 0.51,
+                high = top - eye + 0.1;
+              const vertical = Math.max(Math.abs(low), Math.abs(high));
+              const projected = straight * forward + tilt * (tilt > 0 ? high : low);
+              const turn = 0.1 * (vertical + Math.abs(tilt) * d);
+              const lean = (roll + 0.052) * (vertical + Math.abs(tilt) * d);
+              if (lateral > halfWidth * (projected + turn) + sideScale * margin + lean) continue;
             }
-            write(plant, d);
+            write(plant, d, winter);
           }
         }
     }
@@ -1462,6 +1558,7 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
   const clock = { value: 0 };
   const compact =
     typeof matchMedia !== 'undefined' && matchMedia('(max-width: 780px), (pointer: coarse)').matches;
+
   const loader = new THREE.TextureLoader();
   const maps = [];
   let landingSites,
@@ -1505,8 +1602,19 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
   let lastSlope = Infinity,
     lastPitch = Infinity,
     lastEye = Infinity;
-  function update(time, player, camera) {
+  let dormancy = 0;
+  function update(time, player, camera, winter = 0) {
+    const rest = Math.round(winter * 24) / 24;
+    if (rest !== dormancy) {
+      lastEye = Infinity;
+      dormancy = rest;
+    }
     clock.value = time;
+    group.visible = !(player.flight?.altitude > 42);
+    if (!group.visible) {
+      lastEye = Infinity;
+      return;
+    }
     const boat = player.boat;
     if (boat && batches) batches.hull.value.set(boat.x, boat.z, Math.sin(boat.yaw), -Math.cos(boat.yaw));
     const angle = camera ? -camera.rotation.y : (player.yaw || 0) + (player.look || 0);
@@ -1529,7 +1637,7 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
     lastPitch = pitch;
     lastEye = eye;
     lastSlope = slope;
-    batches?.paint(bins, x, z, yaw, slope, camera);
+    batches?.paint(bins, x, z, yaw, slope, camera, dormancy);
   }
   // Keep the real stem and cultivar for pollinators. Only take the tallest
   // bloom in each small patch so insects can land clear of neighbouring petals.
@@ -1566,7 +1674,7 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
         const cell = bins.get(binKey(i, j));
         if (!cell) continue;
         for (const stem of cell) {
-          if (stem.id === 3 || floating(stem.id)) continue;
+          if (stem.id === 3 || floating(stem.id) || (dormancy > 0.35 && !perennial(stem.id))) continue;
           const d = (stem.x - x) ** 2 + (stem.z - z) ** 2;
           if (d < best) {
             closest = stem;
@@ -1586,7 +1694,11 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
         const cell = bins.get(binKey(i, j));
         if (cell)
           for (const specimen of cell)
-            if (specimen.label && (specimen.x - x) ** 2 + (specimen.z - z) ** 2 < 69)
+            if (
+              specimen.label &&
+              (dormancy < 0.35 || perennial(specimen.id)) &&
+              (specimen.x - x) ** 2 + (specimen.z - z) ** 2 < 69
+            )
               result.push(specimen.label);
       }
     return result;

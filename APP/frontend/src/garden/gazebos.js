@@ -463,6 +463,7 @@ function guideLights(kit, site, solid, lanterns) {
 
 export function createGazebos(scene, maps, colliders, lanterns, ground) {
   const materials = finishes(maps);
+  materials.roof.userData.exposed = true;
   const groups = gazebos.map((site) => {
     const { center, style, cos, sin } = site;
     const design = { ...site, ...designs[style] };

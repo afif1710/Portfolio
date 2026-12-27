@@ -11,21 +11,35 @@ import {
   route,
   shoreline,
   sights,
+  trails,
+  launchField,
   stops,
 } from './layout';
 import { crossing } from './motion';
 import { captions, exhibits } from './collection';
 
 const points = (ps) => ps.map((p) => p.x.toFixed(2) + ',' + p.z.toFixed(2)).join(' ');
-const ink = { work: '#a34c2c', dock: '#136778', garden: '#48673c', gazebo: '#855528', landmark: '#283f32' };
-const groups = { Portfolio: stops, 'Boat landings': docks, Gardens: sights, Gazebos: gazebos };
+const ink = {
+  trail: '#38627a',
+  work: '#a34c2c',
+  dock: '#136778',
+  garden: '#48673c',
+  gazebo: '#855528',
+  landmark: '#283f32',
+};
+const groups = {
+  Portfolio: stops,
+  'Boat landings': docks,
+  Explore: [...trails, ...sights],
+  Gazebos: gazebos,
+};
 const groupOf = (p) => Object.keys(groups).find((k) => groups[k].includes(p));
 const numberOf = (p) => (p === entrance ? '⌂' : groups[groupOf(p)].indexOf(p) + 1);
 
 // Fit the active loop, visitor and route together. Size text and targets in
 // screen pixels so controls stay usable on small screens and while zooming.
 function mapFrame(width, height, tab, hud, point, track, zoom) {
-  const overview = zoom < 0 || tab === 'Gardens' || tab === 'Gazebos';
+  const overview = zoom < 0 || tab === 'Explore' || tab === 'Gazebos';
   const rx = overview ? 363 : 136,
     rz = overview ? 266 : 134;
   const places = [hud, point, ...track];
@@ -192,6 +206,15 @@ const Ground = memo(function Ground() {
           ))}
         </g>
       ))}
+      {trails.map((p) => (
+        <polyline
+          key={p.id}
+          points={points([p.anchor, p.center])}
+          fill="none"
+          stroke="#fff9df"
+          strokeWidth="2.6"
+        />
+      ))}
       {docks.map((p) => (
         <line key={p.id} x1={p.x} y1={p.z} x2={p.boatX} y2={p.boatZ} stroke="#825940" strokeWidth="3" />
       ))}
@@ -300,9 +323,10 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
     item?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
   const boat = afloat && p.kind === 'dock';
+  const start = hud.altitude != null ? launchField : hud;
   const track = useMemo(
-    () => (boat ? [hud, ...crossing(hud, p)] : afloat ? [] : [hud, ...route(hud, p)]),
-    [hud, p, boat, afloat],
+    () => (boat ? [hud, ...crossing(hud, p)] : afloat ? [] : [start, ...route(start, p)]),
+    [hud, p, boat, afloat, start],
   );
   const length = track.reduce((total, t, i) => (i ? total + distance(track[i - 1], t) : total), 0);
   const choose = (t) => {
@@ -371,7 +395,7 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
               </g>
             );
           })}
-          {tab === 'Gardens' && <Parking hud={hud} scale={0.85 * scale} />}
+          {tab === 'Explore' && <Parking hud={hud} scale={0.85 * scale} />}
           <Marker hud={hud} size={1.18 * scale} />
         </svg>
         <div className="map-key">
@@ -385,7 +409,7 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
         </div>
         <div className="mapzoom">
           <button
-            disabled={zoom <= (tab === 'Gardens' || tab === 'Gazebos' ? 0 : -1)}
+            disabled={zoom <= (tab === 'Explore' || tab === 'Gazebos' ? 0 : -1)}
             onClick={() => setZoom(zoom - 1)}
             aria-label="Zoom out"
           >
@@ -433,7 +457,7 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
             {p.title}
           </strong>
           <small aria-live="polite">
-            {captions[p.id] && captions[p.id] + ' · '}
+            {(p.caption || captions[p.id]) && (p.caption || captions[p.id]) + ' · '}
             {atStop
               ? 'You’re here'
               : !ready
@@ -446,11 +470,12 @@ export default function GuideMap({ hud, selected, select, go, ready, close }) {
             {(!afloat || boat) && (
               <button disabled={!ready} className="pill dark" onClick={() => go(p, 'guide')}>
                 <Route size={17} />
-                Guide me
+                {hud.altitude != null ? 'Land & guide' : 'Guide me'}
               </button>
             )}
             <button disabled={!ready} className="pill outline" onClick={() => go(p, boat ? 'cross' : 'go')}>
-              {boat ? 'Auto row' : afloat ? 'Land & go' : 'Go there'} <ArrowRight size={17} />
+              {boat ? 'Auto row' : afloat || hud.altitude != null ? 'Land & go' : 'Go there'}{' '}
+              <ArrowRight size={17} />
             </button>
           </div>
         </div>

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { clamp } from './layout';
 import { surfaceGLSL } from './waves';
-import { sunGLSL } from './sunlight';
+import { weatherUniforms } from './climate';
 
 // Tileable slopes of short wind-driven waves. Integer frequencies make
 // the four edges match, even in the small mip levels near the horizon.
@@ -73,9 +73,10 @@ export const waterShader = {
     }`,
   fragmentShader: `
     uniform sampler2D tDiffuse,waveMap,lampMap;
+    ${weatherUniforms}
     uniform float clock,reflection,dusk;
     uniform vec3 moon;
-    uniform vec4 boat,port,starboard;
+    uniform vec4 boat,port,starboard,bath;
     varying vec3 world;
     varying vec4 mirror;
     varying float deep;
@@ -136,6 +137,28 @@ export const waterShader = {
         float ridge=push*band*band;
         foam=(ridge*(.17+.92*froth)+wash*froth*.55)*(.62+.52*chop);
       }
+      if(bath.w>0.){
+        vec2 offset=p-bath.xy;
+        float radius=length(offset);
+        float ring=radius-.34*bath.z;
+        slope+=offset/max(.01,radius)*bath.w*(1.-bath.z)*sign(ring)*exp(-abs(ring)*73.)*.19;
+      }
+      if(weather.x>0. && dist<27.){
+        // One impact at a time per cell. Keep the ring inside its cell
+        // and attenuate ripples smaller than a pixel at grazing angles.
+        vec2 cell=p*1.82;
+        vec3 seed=fract(floor(cell).xyx*vec3(.1031,.103,.0973));
+        seed+=dot(seed,seed.yzx+33.33);
+        seed=fract((seed.xxy+seed.yzz)*seed.zyx);
+        vec2 offset=fract(cell)-(.31+.38*seed.xy);
+        float age=fract(skyState.w*1.54+seed.z);
+        float radius=length(offset);
+        float ring=radius-.295*sqrt(age);
+        float power=weather.x*(1.-age)*(1.-smoothstep(9.,27.,dist));
+        float rim=exp(-abs(ring)*51.);
+        slope+=offset/max(.012,radius)*power*rim*sign(ring)*.31;
+        foam+=power*rim*.43;
+      }
       vec3 n=normalize(vec3(slope.x,1.,slope.y));
       float grazing=1.-clamp(dot(v,n),0.,1.);
       float fresnel=.033+.94*grazing*grazing*grazing*grazing;
@@ -149,10 +172,11 @@ export const waterShader = {
       // Browsers without floating-point render targets still reflect the sky.
       image=mix(sky,image,reflection);
       vec3 reflected=reflect(-v,n);
-      float shine=max(dot(reflected,${sunGLSL}),0.);
+      float shine=max(dot(reflected,gardenSun),0.);
       float spec=pow(shine,840.)*6.9+pow(shine,46.)*.31;
 
       vec3 depthTint=mix(vec3(.078,.161,.094),vec3(.008,.062,.061),deep);
+      depthTint=mix(depthTint,mix(vec3(.075,.127,.148),vec3(.01,.047,.064),deep),seasons.w);
       depthTint*=mix(vec3(1.),vec3(.074,.145,.3),dusk);
       float sheen=clamp(.11+.87*fresnel-tilt.y*.43,0.,1.);
       vec3 water=mix(depthTint,image*vec3(.82,.92,.97),sheen);
@@ -161,7 +185,8 @@ export const waterShader = {
       // A patch of bright sky breaks into glints on wind-facing facets
       // even when the sun itself is outside the reflected field of view.
       float glints=smoothstep(.046,.155,-tilt.y)*smoothstep(.0,.28,grain.y+.35*wind.x);
-      water+=vec3(1.,.91,.73)*spec*(1.-dusk);
+      water+=mix(vec3(1.,.91,.73),vec3(1.8,.67,.14),skyState.x)*spec*(1.-dusk)*(1.-skyState.z);
+      water=mix(water,mix(vec3(.36,.44,.48),vec3(.032,.051,.082),dusk),weather.y*smoothstep(1.,70.,dist));
       water+=sky*glints*.17;
       water+=mix(vec3(.59,.78,.77),vec3(.12,.23,.34),dusk)*foam;
       if(dusk>0.){
@@ -170,7 +195,7 @@ export const waterShader = {
         float axis=dot(normalize(-v.xz+slope*.94),normalize(moon.xz));
         float trail=pow(max(axis,0.),390.)*smoothstep(.005,.048,slope.y)*fresnel;
         float deck=1.-smoothstep(.45,2.9,length(local-vec2(.126,1.61)));
-        water+=dusk*(vec3(.59,.78,1.)*(pow(gleam,860.)*1.65+.18*pow(gleam,65.)+.49*trail)
+        water+=dusk*(vec3(.59,.78,1.)*(1.-skyState.z)*(pow(gleam,860.)*1.65+.18*pow(gleam,65.)+.49*trail)
                     +vec3(.12,.052,.009)*(lamp+.48*deck)*(.7+slope.x*3.));
       }
       gl_FragColor=vec4(water,min(.99,mix(.23+.41*deep,.99,fresnel)+.25*foam));

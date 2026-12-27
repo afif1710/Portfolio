@@ -1,3 +1,4 @@
+import { act, startDemo, demoView } from './demos';
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {
@@ -16,8 +17,6 @@ import {
   Footprints,
   Leaf,
   Map as MapIcon,
-  Moon,
-  Sun,
   Pause,
   Play,
   Sailboat,
@@ -27,9 +26,10 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { byId, docks, entrance, heading } from './layout';
+import { byId, docks, entrance, heading, chimes } from './layout';
 import {
   destination,
+  balloonRide,
   dragView,
   instrument,
   land,
@@ -54,6 +54,7 @@ import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/eb-garamond/latin-500.css';
 import './garden.css';
+import ClimateControls from './ClimateControls';
 
 const Scene = lazy(() => import(/* webpackChunkName: "garden-scene" */ './Scene'));
 const nav = {
@@ -171,7 +172,7 @@ function Instructions({ close }) {
       <h1>Getting around</h1>
       <p>
         Take a bicycle through the gate or walk. Follow a route on the map, or choose a stop and go straight
-        there. The portfolio links are always available.
+        there. Choose Explore on the map for the waterfall, secret garden, balloon and musical stones.
       </p>
       <dl>
         <dt>W / ↑</dt>
@@ -191,13 +192,14 @@ function Instructions({ close }) {
         <dt>E</dt>
         <dd>Explore a display, rest or stand up, board or go ashore</dd>
         <dt>N</dt>
-        <dd>Switch between day and night</dd>
+        <dd>Switch between day and night. Open Weather for all lighting, season and weather options.</dd>
         <dt>M / Esc</dt>
         <dd>Map / pause or return</dd>
       </dl>
       <p>
         On touchscreens, hold the arrows to move and steer. Row up to any of the four timber landings to go
-        ashore. Choose a landing on the map for an assisted crossing.
+        ashore. Drag to look around during the balloon ride or use the arrow keys. Press E to land early. Walk
+        or ride across the brass leaves by the pond with sound on to play the stones.
       </p>
       <button className="pill dark" onClick={close}>
         Got it <ArrowRight />
@@ -208,6 +210,7 @@ function Instructions({ close }) {
 function newGame() {
   return {
     marker: React.createRef(),
+    demoControls: React.createRef(),
     s: startState(),
     input: newInputs(),
     intro: true,
@@ -228,7 +231,9 @@ export default function Garden() {
     [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false);
   const [sound, setSound] = useState(soundEnabled),
-    [night, setNight] = useState(false),
+    [choice, setChoice] = useState({ light: 'day', weather: 'auto', season: 'summer' }),
+    [sky, setSky] = useState('clear'),
+    [adjusting, adjust] = useState(false),
     [names, showNames] = useState(true);
   const [selection, select] = useState('about');
   const [slide, changeSlide] = useState(0),
@@ -236,6 +241,9 @@ export default function Garden() {
   const sceneRef = useRef(null),
     trigger = useRef(null),
     pointer = useRef(null);
+  const night = choice.light === 'night';
+  const toggleNight = () =>
+    setChoice((prev) => ({ ...prev, light: prev.light === 'night' ? 'day' : 'night' }));
   const focus = s.focus;
   const stopped = Boolean(page || panel || hidden);
   const walking = hud.mode === 'walk',
@@ -248,7 +256,10 @@ export default function Garden() {
   const interact = () => {
     const p = nearby(s);
     if (!p) return;
-    if (p.kind === 'gazebo') {
+    if (p.kind === 'trail') {
+      balloonRide(s, game.reduced);
+      sceneRef.current?.focus();
+    } else if (p.kind === 'gazebo') {
       if (s.seated) stand(s);
       else rest(s, p);
       sceneRef.current?.focus();
@@ -269,7 +280,13 @@ export default function Garden() {
     reset(game);
     report(instrument(s));
   };
+  const showDemo = (demo) => {
+    s.demo = demo;
+    report(instrument(s));
+  };
+  const demoAction = (index) => showDemo(act(s.demo, index));
   const leave = () => {
+    s.demo = null;
     s.focus = null;
     reset(game);
     report(instrument(s));
@@ -335,7 +352,9 @@ export default function Garden() {
     sceneRef.current?.focus();
   }
   Object.assign(game, {
-    active: started && !stopped,
+    active: started && !stopped && !adjusting,
+    choice,
+    onSky: setSky,
     intro: !started,
     names,
     night,
@@ -348,8 +367,9 @@ export default function Garden() {
       if (window.history.state?.garden) window.history.back();
       else window.location.hash = 'home';
     } else if (panel) showPanel('');
+    else if (s.demo) showDemo(null);
     else if (focus) leave();
-    else if (s.seated) interact();
+    else if (s.seated || s.flight) interact();
     else if (started) menu('pause');
     else if (pending) queueEntry('');
   };
@@ -359,7 +379,7 @@ export default function Garden() {
       back();
       return;
     }
-    if (page || failed || !ready) return;
+    if (page || failed || !ready || adjusting) return;
     if (!e.repeat && down && e.code === 'KeyM') {
       menu('map');
       return;
@@ -370,7 +390,7 @@ export default function Garden() {
     }
     if (stopped) return;
     if (!e.repeat && down && e.code === 'KeyN') {
-      setNight((value) => !value);
+      toggleNight();
       return;
     }
     if (!started) {
@@ -383,6 +403,13 @@ export default function Garden() {
     }
     if (focus) {
       if (down && e.code === 'KeyE') leave();
+      if (s.demo) {
+        if (down && !e.repeat && ['ArrowLeft', 'ArrowRight'].includes(e.code)) {
+          e.preventDefault();
+          demoAction(e.code === 'ArrowRight' ? 1 : 0);
+        }
+        return;
+      }
       if (down && e.code === 'ArrowRight') change(1);
       if (down && e.code === 'ArrowLeft') change(-1);
       return;
@@ -473,7 +500,7 @@ export default function Garden() {
     showPanel('');
   };
   const down = (e) => {
-    if (!ready || stopped || pointer.current) return;
+    if (!ready || stopped || adjusting || pointer.current) return;
     pointer.current = { x: e.clientX, y: e.clientY, id: e.pointerId, travel: 0 };
     e.currentTarget.setPointerCapture(e.pointerId);
     s.dragging = true;
@@ -501,10 +528,14 @@ export default function Garden() {
       return;
     }
     if (focus) {
+      if (s.demo) {
+        if (hit === 0 || hit === 1) demoAction(hit);
+        return;
+      }
       if (hit === focus.id && exhibits[focus.id]) change(1);
       return;
     }
-    if (s.seated) return;
+    if (s.seated || s.flight) return;
     if (hit === 'bike') {
       park();
       return;
@@ -512,14 +543,23 @@ export default function Garden() {
     const near = nearby(s);
     if (near && (hit === near.id || (hit === 'boat' && near.kind === 'dock'))) interact();
   };
-  const status = hud.near;
+  const status = hud.near,
+    flying = hud.altitude != null;
   const linkBar = Object.entries(nav).map(([id, name]) => (
     <a key={id} href={'#' + id}>
       {name}
     </a>
   ));
   const panelOpen = !!panel || !!page;
+  useEffect(() => {
+    if (adjusting) {
+      reset(game);
+      pointer.current = null;
+      if (panelOpen || focus || failed) adjust(false);
+    }
+  }, [adjusting, game, focus, failed, panelOpen]);
   const work = exhibits[focus?.id];
+  const demo = s.demo && demoView(s.demo);
   const startText = walking ? 'Get bicycle' : 'Park bicycle';
   return (
     <main
@@ -562,19 +602,14 @@ export default function Garden() {
           </a>
           <nav>{linkBar}</nav>
           <div className="tools">
-            <button
-              type="button"
-              className="time-switch"
-              role="switch"
-              aria-label="Night mode"
-              aria-checked={night}
-              aria-keyshortcuts="N"
-              title={night ? 'Switch to daylight (N)' : 'Switch to night (N)'}
-              onClick={() => setNight((value) => !value)}
-            >
-              <Sun aria-hidden="true" />
-              <Moon aria-hidden="true" />
-            </button>
+            <ClimateControls
+              choice={choice}
+              change={setChoice}
+              open={adjusting}
+              toggle={adjust}
+              ready={ready}
+              report={sky}
+            />
             <Control
               className="circle sound-toggle"
               title={sound ? 'Mute garden' : 'Unmute garden'}
@@ -659,32 +694,70 @@ export default function Garden() {
               <button className="leave display-map pill veil" onClick={() => menu('map')}>
                 <MapIcon size={18} /> Map
               </button>
-              <div className="display-actions">
-                {work && (
-                  <div className="switcher">
-                    <Control title="Previous screenshot" onClick={() => change(-1)}>
-                      <ChevronLeft />
-                    </Control>
-                    {slide + 1} / {work.images.length}
-                    <Control title="Next screenshot" onClick={() => change(1)}>
-                      <ChevronRight />
-                    </Control>
-                  </div>
-                )}
-                {focus.id === 'cv' ? (
+              <div className={'display-actions' + (work ? ' project-tools' : '')}>
+                {demo ? (
                   <>
-                    <a className="pill cream" href={profile.resume} target="_blank" rel="noopener noreferrer">
-                      View CV <ArrowRight />
-                    </a>
-                    <a className="pill veil" href={profile.resume} download>
-                      Download PDF
+                    <span className="demo-status" aria-live="polite">
+                      {demo.heading} · {demo.detail} {demo.palette}
+                    </span>
+                    <div className="demo-inputs" ref={game.demoControls}>
+                      {demo.actions.map((a, i) => (
+                        <button className="pill cream" key={i} onClick={() => demoAction(i)}>
+                          {a}
+                        </button>
+                      ))}
+                    </div>
+                    <button className="pill veil" onClick={() => showDemo(null)}>
+                      Screenshots
+                    </button>
+                    <a className="pill cream demo-work" href={'#' + focus.id}>
+                      Explore {work.title} <ArrowRight />
                     </a>
                   </>
                 ) : (
-                  <a className="pill cream" href={'#' + (focus.id === 'skills' ? 'about' : focus.id)}>
-                    {work ? 'Explore ' + work.title : focus.id === 'skills' ? 'More about me' : focus.title}
-                    <ArrowRight />
-                  </a>
+                  <>
+                    {work && (
+                      <>
+                        <button className="pill cream" onClick={() => showDemo(startDemo(focus.id))}>
+                          <Play size={17} />
+                          Try demo
+                        </button>
+                        <div className="switcher">
+                          <Control title="Previous screenshot" onClick={() => change(-1)}>
+                            <ChevronLeft />
+                          </Control>
+                          {slide + 1} / {work.images.length}
+                          <Control title="Next screenshot" onClick={() => change(1)}>
+                            <ChevronRight />
+                          </Control>
+                        </div>
+                      </>
+                    )}
+                    {focus.id === 'cv' ? (
+                      <>
+                        <a
+                          className="pill cream"
+                          href={profile.resume}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          View CV <ArrowRight />
+                        </a>
+                        <a className="pill veil" href={profile.resume} download>
+                          Download PDF
+                        </a>
+                      </>
+                    ) : (
+                      <a className="pill cream" href={'#' + (focus.id === 'skills' ? 'about' : focus.id)}>
+                        {work
+                          ? 'Explore ' + work.title
+                          : focus.id === 'skills'
+                            ? 'More about me'
+                            : focus.title}
+                        <ArrowRight />
+                      </a>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -715,7 +788,7 @@ export default function Garden() {
                   </Control>
                 </div>
               )}
-              {!hud.seated && (
+              {!hud.seated && !flying && (
                 <div className="instruments">
                   <div className="speed">
                     <Mode size={21} />
@@ -740,7 +813,13 @@ export default function Garden() {
                 </div>
               )}
               <div className="context">
-                {status?.kind === 'gazebo' ? (
+                {status?.kind === 'trail' ? (
+                  <button className="pill cream" onClick={interact}>
+                    {flying ? <ArrowLeft /> : <ArrowUp />}
+                    {flying ? 'Return to ground · ' + hud.altitude + ' m' : 'Board balloon'}
+                    <kbd>E</kbd>
+                  </button>
+                ) : status?.kind === 'gazebo' ? (
                   <button className="pill cream" onClick={interact}>
                     {hud.seated ? <Footprints /> : <Armchair />}
                     {hud.seated ? 'Stand up' : 'Rest here'}
@@ -758,7 +837,9 @@ export default function Garden() {
                   </button>
                 ) : hud.message ? (
                   <div role="status" className="toast">
-                    {hud.message}
+                    {hud.message === chimes.caption && !sound
+                      ? 'Turn on sound to play the stones'
+                      : hud.message}
                   </div>
                 ) : (
                   <div className="hints">
@@ -769,7 +850,7 @@ export default function Garden() {
                 )}
               </div>
               <MiniMap hud={hud} open={() => menu('map')} />
-              {!hud.seated && <Pad game={game} />}
+              {!hud.seated && !flying && <Pad game={game} />}
             </>
           )}
         </>

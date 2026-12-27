@@ -186,9 +186,114 @@ export const gazebos = [
   };
 });
 
+// Align each clearing with an existing loop node. Local -Z leads in
+// from the path and local +X is to the right of an arriving visitor.
+function clearing(id, title, ring, index, depth, entry, radius, caption) {
+  const anchor = loopNode(ring, index);
+  const angle = (index * TAU) / 32 + (ring ? 0 : Math.PI);
+  const sin = Math.sin(angle),
+    cos = -Math.cos(angle);
+  const yaw = Math.atan2(sin, cos);
+  const world = (x, z) => ({
+    x: anchor.x + sin * (depth - z) + cos * x,
+    z: anchor.z - cos * (depth - z) + sin * x,
+  });
+  const center = world(0, 0);
+  const base = naturalHeight(center.x, center.z);
+  const local = (x, z) => ({
+    x: (x - center.x) * cos + (z - center.z) * sin,
+    z: (z - center.z) * cos - (x - center.x) * sin,
+  });
+  return {
+    id,
+    title,
+    kind: 'trail',
+    yaw,
+    ...world(0, entry),
+    anchor,
+    center,
+    base,
+    world,
+    local,
+    depth,
+    radius,
+    caption,
+  };
+}
+export const falls = clearing(
+  'falls',
+  'Waterfall bridge',
+  1,
+  18,
+  21,
+  10.4,
+  14,
+  'Cross the timber footbridge',
+);
+export const court = clearing('court', 'Secret garden', 1, 6, 17, 13.6, 10, 'Walk through the hanging vines');
+export const launchField = clearing(
+  'balloon',
+  'Balloon ride',
+  1,
+  2,
+  16,
+  8.15,
+  11,
+  'Board for a view above the pond',
+);
+export const chimes = clearing(
+  'stones',
+  'Musical stones',
+  0,
+  30,
+  16,
+  5.85,
+  6,
+  'Walk or cycle over the brass leaves',
+);
+export const trails = [falls, launchField, court, chimes];
+export const stones = Array.from({ length: 9 }, (_, i) => {
+  const z = 4.55 - i * 1.13,
+    x = Math.sin(i * 0.84) * 0.19;
+  return { ...chimes.world(x, z), index: i, across: x, along: z };
+});
+export function stoneAt(x, z) {
+  if (Math.abs(x - chimes.center.x) > 6 || Math.abs(z - chimes.center.z) > 6) return -1;
+  const p = chimes.local(x, z);
+  const i = Math.round((4.55 - p.z) / 1.13),
+    stone = stones[i];
+  return stone && ((p.x - stone.across) / 0.82) ** 2 + ((p.z - stone.along) / 0.525) ** 2 <= 1
+    ? stone.index
+    : -1;
+}
+export function reserved(x, z, margin = 0) {
+  for (const site of trails) {
+    const dx = x - site.center.x,
+      dz = z - site.center.z;
+    if (Math.abs(dx) > 26 || Math.abs(dz) > 26) continue;
+    if (dx * dx + dz * dz < (site.radius + margin) ** 2) return true;
+    const p = site.local(x, z);
+    if (p.z > 0 && p.z < site.depth && Math.abs(p.x) < 1.45 + margin) return true;
+  }
+  return false;
+}
+export const deckLevel = (z) =>
+  Math.abs(z) < 6 ? 0.52 + 0.41 * (z / 6) ** 2 : 0.93 * clamp((9 - Math.abs(z)) / 3, 0, 1);
+export const brook = (x) => 0.31 * x + 0.47 * Math.sin(x * 0.61);
+export function streamEdge(x, z) {
+  return Math.abs(z - brook(x)) - (1.72 + 0.34 * Math.sin(x * 0.97) + 1.39 * Math.exp(-((x + 5) ** 2) / 9));
+}
 // Grade a level terrace into the existing slope. Nothing changes on the path.
 export function height(x, z) {
   const y = naturalHeight(x, z);
+  for (const site of trails) {
+    const dx = x - site.center.x,
+      dz = z - site.center.z;
+    const r = site.radius;
+    if (Math.abs(dx) > r + 4 || Math.abs(dz) > r + 4) continue;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d < r + 4) return site.base + (y - site.base) * smooth(clamp((d - r) / 4, 0, 1));
+  }
   for (const { center } of gazebos) {
     const dx = x - center.x,
       dz = z - center.z;
@@ -204,6 +309,19 @@ export const patioRise = 0.14;
 // Ease up the small lip of the brick apron on foot and on a bicycle.
 export function walkingHeight(x, z) {
   const y = height(x, z);
+  if (Math.abs(x - falls.center.x) < 11 && Math.abs(z - falls.center.z) < 11) {
+    const q = falls.local(x, z);
+    if (Math.abs(q.x) < 1.28 && Math.abs(q.z) < 9) return y + deckLevel(q.z);
+  }
+  if (Math.abs(x - chimes.center.x) < 7 && Math.abs(z - chimes.center.z) < 7) {
+    const p = chimes.local(x, z);
+    return (
+      y +
+      0.068 *
+        smooth(clamp((1.42 - Math.abs(p.x)) / 0.65, 0, 1)) *
+        smooth(clamp((5.63 - Math.abs(p.z)) / 0.72, 0, 1))
+    );
+  }
   for (const { center } of gazebos) {
     const dx = x - center.x,
       dz = z - center.z;
@@ -226,7 +344,7 @@ export function onTerrace(x, z, margin = 0) {
   return false;
 }
 
-export const destinations = [entrance, ...stops, ...docks, ...sights, ...gazebos];
+export const destinations = [entrance, ...trails, ...stops, ...docks, ...sights, ...gazebos];
 export const byId = Object.fromEntries(destinations.map((s) => [s.id, s]));
 const blocks = stops.map((s) => ({ x: s.deskX, z: s.deskZ, r: 4.1 }));
 for (const s of sights) {
@@ -337,6 +455,7 @@ for (const p of sights) {
 }
 export const layout = {
   paths,
+  reserved,
   shoreline,
   stops,
   beds,
@@ -364,7 +483,7 @@ function closest(p) {
 }
 export function route(start, stop) {
   const src = closest(start),
-    end = closest(stop);
+    end = closest(stop.anchor || stop);
   const cost = new Array(nodes.length).fill(Infinity),
     prev = [];
   cost[src] = 0;

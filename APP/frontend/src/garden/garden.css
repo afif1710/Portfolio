@@ -222,58 +222,6 @@ a,
 .top.night {
   background: linear-gradient(#061020e0, #07152388 46%, transparent);
 }
-.time-switch {
-  --size: 29px;
-  gap: 0;
-  position: relative;
-  border: 1px solid #fff7;
-  border-radius: 30px;
-  padding: 3px;
-  background: #0c211c99;
-  backdrop-filter: blur(12px);
-  margin-right: 6px;
-  min-height: 36px;
-}
-.time-switch::before {
-  content: '';
-  position: absolute;
-  left: 3px;
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  background: #ffe3a8;
-  box-shadow: 0 1px 3px #0004;
-}
-.time-switch[aria-checked='true'] {
-  background: #10243d;
-}
-.time-switch[aria-checked='true']::before {
-  transform: translateX(100%);
-  background: #e5edff;
-}
-.time-switch svg {
-  position: relative;
-  padding: 6px;
-  width: var(--size);
-  height: var(--size);
-}
-.time-switch[aria-checked='false'] svg:first-child,
-.time-switch[aria-checked='true'] svg:last-child {
-  color: #142822;
-}
-.time-switch:hover {
-  border-color: #fff;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .time-switch::before {
-    transition:
-      transform 0.24s ease,
-      background 0.24s ease;
-  }
-  .time-switch svg {
-    transition: color 0.24s ease;
-  }
-}
 .circle {
   width: 41px;
   height: 41px;
@@ -980,35 +928,11 @@ kbd {
   }
 }
 @media (max-width: 450px) {
-  .time-switch {
-    --size: 26px;
-    margin-right: 0;
-  }
-  .time-switch svg {
-    padding: 5px;
-  }
   .tools {
     gap: 3px;
   }
 }
 @media (max-width: 480px) {
-  .time-switch {
-    width: 40px;
-    height: 40px;
-    margin-right: 0;
-    background: #ffe5ab;
-  }
-  .time-switch[aria-checked='true'] {
-    background: #e5edff;
-  }
-  .time-switch::before,
-  .time-switch[aria-checked='false'] svg:last-child,
-  .time-switch[aria-checked='true'] svg:first-child {
-    display: none;
-  }
-  .time-switch svg {
-    padding: 4px;
-  }
   .portfolio-link .view-label {
     display: none;
   }
@@ -1145,8 +1069,7 @@ kbd {
   .convert,
   .speed,
   .directions,
-  .map-link,
-  .time-switch {
+  .map-link {
     backdrop-filter: none;
   }
 }
@@ -1156,5 +1079,100 @@ kbd {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+.demo-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.demo-inputs {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+.project-tools .pill,
+.demo-inputs .pill {
+  font-size: 15px;
+  min-height: 46px;
+  padding: 10px 20px;
+}
+.project-tools .switcher {
+  order: -1;
+  pointer-events: auto;
+}
+@media (max-width: 780px), (max-height: 550px) {
+  .project-tools {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 30px 8px max(10px, env(safe-area-inset-bottom));
+  }
+  .project-tools .pill {
+    font-size: 13px;
+    padding: 8px 13px;
+    min-height: 42px;
+  }
+  .demo-inputs {
+    gap: 5px;
+  }
+}
+@media (max-width: 510px) and (min-height: 480px) {
+  .project-tools {
+    padding-bottom: max(6vh, env(safe-area-inset-bottom));
+  }
+  .project-tools .switcher {
+    margin-inline: 22%;
+  }
+  .demo-inputs {
+    width: 100%;
+    justify-content: center;
+  }
+  .project-tools .pill {
+    padding-inline: 12px;
+  }
+}
+@media (max-height: 430px) {
+  .project-tools .switcher {
+    height: 40px;
+    padding-inline: 6px;
+  }
+  .project-tools .pill {
+    min-height: 38px;
+    font-size: 12px;
+    padding: 7px 12px;
+  }
+}
+
+.demo-work {
+  display: none;
+}
+@media (min-width: 760px) and (min-height: 540px) {
+  .project-tools .demo-work {
+    display: inline-flex;
+  }
+  .demo-inputs {
+    display: contents;
+  }
+  .project-tools .demo-inputs .pill {
+    position: fixed;
+    left: var(--button-x, -200vw);
+    top: var(--button-y, 0);
+    width: var(--button-w);
+    height: var(--button-h);
+    background: transparent;
+    color: transparent;
+    padding: 0;
+    min-height: 0;
+    border: 0;
+    box-shadow: none;
+    border-radius: 18% / 34%;
+    transform: none;
+  }
+  .project-tools .demo-inputs .pill:is(:hover, :focus-visible) {
+    background: #fff2;
+    box-shadow: inset 0 0 0 2px #fff9;
   }
 }

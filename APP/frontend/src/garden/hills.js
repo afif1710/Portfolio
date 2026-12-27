@@ -1,17 +1,17 @@
 import * as T from 'three';
 import { TAU } from './layout';
-import { sunGLSL } from './sunlight';
+import { viewSlope } from './foliage';
+import { weatherUniforms } from './climate';
 
 // Three continuous ridges outside the walkable boundary. Each one has its
 // own relief and tree line, so gaps open and close as you cross the lake.
-export function woodedHills(scene, grove, ground, rock, dusk) {
+export function woodedHills(scene, grove, ground, rock, dusk, climate) {
   const slopes = [],
     tint = [],
-    indices = [],
+    sectors = Array.from({ length: 96 }, () => ({ indices: [], cards: [], bounds: new T.Box3() })),
     trees = [],
     colours = [],
-    uv = [],
-    cards = [];
+    uv = [];
   let state = 10281;
   function random() {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -28,6 +28,8 @@ export function woodedHills(scene, grove, ground, rock, dusk) {
       const t = k / 8;
       for (let i = 0; i <= resolution; i++) {
         const a = (TAU * i) / resolution;
+        const { indices, cards, bounds } =
+          sectors[band * 32 + Math.min(31, Math.floor((i * 32) / resolution))];
         const phase = band * 7.98 + a * 3;
         const x = Math.sin(a),
           z = Math.cos(a);
@@ -55,6 +57,7 @@ export function woodedHills(scene, grove, ground, rock, dusk) {
           t * facet * (1 + 0.78 * band);
         point.set(x * reach, h, z * reach * 0.91);
         slopes.push(...point.toArray());
+        bounds.expandByPoint(point);
         const shade =
           (0.72 +
             0.45 * Math.sin(phase * 4 + t * 1.35) +
@@ -96,7 +99,8 @@ export function woodedHills(scene, grove, ground, rock, dusk) {
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     geo.setAttribute('color', new T.Float32BufferAttribute(colours, 3));
-    geo.setIndex(index);
+    const count = sectors.reduce((sum, w) => sum + w[index].length, 0);
+    geo.setIndex(new T.BufferAttribute(new Uint16Array(count), 1).setUsage(T.DynamicDrawUsage));
     const m = new T.Mesh(geo, material);
     m.layers.enable(1);
     m.renderOrder = 3;
@@ -112,17 +116,27 @@ export function woodedHills(scene, grove, ground, rock, dusk) {
     float range=smoothstep(170.,1220.,dist);
     float air=.23+.43*range;
     float mist=.33*(1.-smoothstep(0.,164.,world.y));
-    float toward=clamp(dot(normalize(world-cameraPosition),${sunGLSL}),0.,1.);
+    float toward=clamp(dot(normalize(world-cameraPosition),gardenSun),0.,1.);
     vec3 light=vec3(.45,.34,.21)*pow(toward,8.);
     vec3 fog=mix(vec3(.112,.159,.171),vec3(.182,.284,.36),range);
-    gl_FragColor=vec4(mix(rgb,fog+light,air+mist),1.);
+    rgb*=1.+seasons.z*vec3(1.46,-.14,-.18)+seasons.x*vec3(.21,.15,0.);
+    rgb=mix(rgb,vec3(.52,.62,.74)*(.32+rgb.g*2.1),seasons.w*smoothstep(0.,94.,world.y+rgb.g*220.));
+    vec3 landscape=mix(rgb,fog+light,air+mist);
+    landscape=mix(landscape,landscape*vec3(1.4,.76,.58)+vec3(.22,.061,.015)*toward,skyState.x);
+    landscape=mix(landscape,vec3(.437,.516,.582),min(.975,weather.y*1.14+skyState.z*.43));
+    gl_FragColor=vec4(landscape,1.);
     gl_FragColor.rgb*=mix(vec3(1.),vec3(.044,.089,.179),dusk);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   `;
   function material(forest) {
     return new T.ShaderMaterial({
-      uniforms: { dusk, tex: { value: forest ? grove : ground }, stone: { value: rock } },
+      uniforms: {
+        ...climate.uniforms,
+        dusk,
+        tex: { value: forest ? grove : ground },
+        stone: { value: rock },
+      },
       side: T.DoubleSide,
       vertexColors: true,
       vertexShader: `
@@ -135,6 +149,7 @@ export function woodedHills(scene, grove, ground, rock, dusk) {
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
       fragmentShader: `
+        ${weatherUniforms}
         uniform float dusk;
         uniform sampler2D tex,stone;
         varying vec3 world, tint;
@@ -152,7 +167,7 @@ export function woodedHills(scene, grove, ground, rock, dusk) {
             float wood=texture2D(tex,point*.021).g;
             float glade=texture2D(tex,point*.0034).r;
             vec3 slope=normalize(cross(dFdx(world),dFdy(world)));
-            float sun=max(0.,dot(slope,${sunGLSL}));
+            float sun=max(0.,dot(slope,gardenSun));
             vec3 ground=mix(vec3(.019,.051,.033),vec3(.09,.17,.053),smoothstep(.11,.31,glade));
             vec3 crag=texture2D(stone,point*.009+glade*.09).rgb;
             float face=smoothstep(.38,.92,1.-abs(slope.y)+wood*.63);
@@ -165,9 +180,57 @@ export function woodedHills(scene, grove, ground, rock, dusk) {
         }`,
     });
   }
-  mesh(slopes, tint, indices, material(false));
-  mesh(trees, colours, cards, material(true)).geometry.setAttribute(
-    'uv',
-    new T.Float32BufferAttribute(uv, 2),
-  );
+  const land = mesh(slopes, tint, 'indices', material(false)).geometry;
+  const forest = mesh(trees, colours, 'cards', material(true)).geometry;
+  forest.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  // Keep both draw calls but send only wedges visible to the camera and
+  // the wider pond mirror. The overlap covers the cards at sector seams.
+  const center = new T.Vector3();
+  for (const w of sectors) {
+    w.bounds.getCenter(center);
+    w.x = center.x;
+    w.z = center.z;
+    w.margin = w.bounds.getSize(center).length() * 0.5 + 44;
+  }
+  let lastX = Infinity,
+    lastZ = Infinity,
+    heading = 0,
+    slope = 0;
+  function pack(geo, key) {
+    const buffer = geo.index;
+    let n = 0;
+    for (const w of sectors) {
+      if (!w.visible) continue;
+      buffer.array.set(w[key], n);
+      n += w[key].length;
+    }
+    geo.setDrawRange(0, n);
+    buffer.clearUpdateRanges();
+    buffer.addUpdateRange(0, n);
+    buffer.needsUpdate = true;
+  }
+  return (camera) => {
+    const { x, z } = camera.position;
+    const next = viewSlope(camera),
+      yaw = -camera.rotation.y;
+    if (
+      (lastX - x) ** 2 + (lastZ - z) ** 2 < 225 &&
+      Math.abs(yaw - heading) < 0.085 &&
+      Math.abs(next - slope) < 0.04
+    )
+      return;
+    lastX = x;
+    lastZ = z;
+    slope = next;
+    heading = yaw;
+    const vx = Math.sin(yaw),
+      vz = -Math.cos(yaw);
+    for (const w of sectors) {
+      const dx = w.x - x,
+        dz = w.z - z;
+      w.visible = dx * vx + dz * vz + w.margin > Math.hypot(dx, dz) * (next - 0.092);
+    }
+    pack(land, 'indices');
+    pack(forest, 'cards');
+  };
 }

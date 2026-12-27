@@ -83,8 +83,8 @@ test('every tree species has folded leaves anchored to the nearby crown only', (
     // Track one birch on approach and retreat. Its separate folded
     // leaves, main sprays and distant silhouette must share a tint.
     const birch = trees.labels.find((tree) => tree.name === 'Silver birch');
-    const crownAt = (distance) => {
-      trees.update(1, { x: birch.x, z: birch.z + distance, yaw: 0 });
+    const crownAt = (distance, winter = 0) => {
+      trees.update(1, { x: birch.x, z: birch.z + distance, yaw: 0 }, undefined, winter);
       const layers = [];
       const pose = new T.Matrix4();
       for (const mesh of canopy.children) {
@@ -110,6 +110,29 @@ test('every tree species has folded leaves anchored to the nearby crown only', (
     expect(close.some(({ mesh }) => mesh === middle[0].mesh)).toBe(false);
     for (const { tint } of [...close, ...middle, ...crownAt(5)]) {
       expect(tint.equals(far[0].tint)).toBe(true);
+    }
+    for (const distance of [5, 29, 75]) {
+      expect(crownAt(distance, 1)).toHaveLength(0);
+      const skeleton = canopy.children.filter(
+        (m) => m.visible && ((!m.material.map && m.material.vertexColors) || m.material.map?.isDataTexture),
+      );
+      expect(skeleton.length).toBeGreaterThan(0);
+      const pose = new T.Matrix4();
+      expect(
+        skeleton.some((m) => {
+          for (let i = 0; i < m.count; i++) {
+            m.getMatrixAt(i, pose);
+            if (Math.hypot(pose.elements[12] - birch.x, pose.elements[14] - birch.z) < 0.01) return true;
+          }
+          return false;
+        }),
+      ).toBe(true);
+      for (const m of skeleton) {
+        expect(m.geometry.attributes.position.array.every(Number.isFinite)).toBe(true);
+        if (m.material.map) expect(m.material.map.image.data.some(Boolean)).toBe(true);
+        else expect(m.geometry.attributes.normal.array.every(Number.isFinite)).toBe(true);
+      }
+      expect(crownAt(distance)).toHaveLength(distance === 5 ? 2 : 1);
     }
   } finally {
     trees.dispose();
