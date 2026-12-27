@@ -62,10 +62,10 @@ function sampleLawn(compact) {
   const meadow = createMeadow(scene, { geometry }, compact);
   const camera = new T.PerspectiveCamera(65, 1.7, 0.035, 610);
   const grass = scene.children[0];
-  function visit(x, z, yaw = 0, pitch = -0.12) {
+  function visit(x, z, yaw = 0, pitch = -0.12, pressure = 0) {
     camera.position.set(x, 1.64, z);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
-    meadow.update(42, camera);
+    meadow.update(42, camera, pressure);
     return grass.instanceMatrix.array.slice(0, grass.count * 16);
   }
   return {
@@ -82,6 +82,10 @@ test.each([true, false])('grass outside paths stays in the same place on return 
   const { visit, dispose } = sampleLawn(compact);
   const gate = visit(0, 125);
   expect(gate.length).toBeGreaterThan(0);
+  const moving = visit(0, 125, 0, -0.12, 1);
+  expect(moving.length).toBeLessThan(gate.length);
+  expect(moving.length).toBeGreaterThan(0);
+  expect(visit(0, 125)).toEqual(gate);
   expect(visit(0, 125, 0, 0.85)).toHaveLength(0);
   expect(visit(0, 125).length).toBe(gate.length);
   let clear = true;

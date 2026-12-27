@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUp,
   Bike,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   ChevronsUp,
@@ -26,8 +27,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { byId, docks, entrance, heading, chimes } from './layout';
+import { byId, docks, entrance, heading, chimes,library } from './layout';
 import {
+  enterLibrary,sitAtDesk,standFromDesk,
   destination,
   balloonRide,
   dragView,
@@ -41,7 +43,7 @@ import {
   stand,
   setTrip,
   startState,
-  stopMotion,
+  stopMotion,note,
   visit,
 } from './motion';
 import { exhibits } from './collection';
@@ -54,8 +56,13 @@ import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/eb-garamond/latin-500.css';
 import './garden.css';
+import LibraryControls from './LibraryControls';
+import BookFinder from './BookFinder';
+import { canTake,canSit,displayEdition,findLibraryAction,libraryRoute,shelfStep } from './library';
+import './library.css';
 import ClimateControls from './ClimateControls';
 
+const Reader = lazy(()=>import(/* webpackChunkName: "garden-reader" */ './Reader'));
 const Scene = lazy(() => import(/* webpackChunkName: "garden-scene" */ './Scene'));
 const nav = {
   about: 'About',
@@ -172,7 +179,7 @@ function Instructions({ close }) {
       <h1>Getting around</h1>
       <p>
         Take a bicycle through the gate or walk. Follow a route on the map, or choose a stop and go straight
-        there. Choose Explore on the map for the waterfall, secret garden, balloon and musical stones.
+        there. Choose Explore on the map for the library, waterfall, secret garden, balloon and musical stones.
       </p>
       <dl>
         <dt>W / ↑</dt>
@@ -191,6 +198,8 @@ function Instructions({ close }) {
         <dd>Park or get a bicycle</dd>
         <dt>E</dt>
         <dd>Explore a display, rest or stand up, board or go ashore</dd>
+        <dt>[ ]</dt>
+        <dd>Browse a shelf. Press E to take a book, carry it and sit at a table. Use ← → or swipe to turn pages.</dd>
         <dt>N</dt>
         <dd>Switch between day and night. Open Weather for all lighting, season and weather options.</dd>
         <dt>M / Esc</dt>
@@ -253,7 +262,42 @@ export default function Garden() {
     rememberSound(!sound);
     setSound(!sound);
   };
+  const perform=(verb,item)=>{
+    const info=findLibraryAction(s);
+    const at=library.local(s.x,s.z);
+    const book=item||info?.book;
+    if(verb==='find'){menu('books');return;}
+    if(item?.shelf&&!s.volume)displayEdition(s,item);
+    if(verb==='browse'&&info?.near)return perform('aim',info.near);
+    if(verb==='walk'&&!s.inspect){
+      stopMotion(s);
+      s.trip=null;
+      s.libraryWalk=libraryRoute(s,item,game.clear);
+      if(!s.libraryWalk)note(s,'Step into the aisle to follow a route');
+    }else if(verb==='stop'){stopMotion(s);}
+    else if(verb==='aim'&&book){
+      const point=library.world(book.x,book.z);
+      stopMotion(s);
+      s.yaw=heading(s,point);
+      s.pitch=.077+Math.atan2(book.y-1.82,Math.hypot(book.x-at.x,book.z-at.z));
+    }else if(verb==='enter')enterLibrary(s);
+    else if(verb==='take'&&book&&canTake(at,book)&&!s.volume){
+      stopMotion(s);s.trip=null;s.volume=book;s.inspect=true;
+    }else if(verb==='stand')standFromDesk(s);
+    else if(verb==='return'){standFromDesk(s);s.volume=null;s.inspect=false;}
+    else if(verb==='inspect'||verb==='guide'){stopMotion(s);s.inspect=true;}
+    else if(verb==='carry')s.inspect=false;
+    else if(verb==='sit'&&s.volume){
+      const seat=item||info?.seat;
+      if(seat&&canSit(at,seat))sitAtDesk(s,seat);
+    }else return;
+    reset(game);report(instrument(s));sceneRef.current?.focus();
+  };
   const interact = () => {
+    const lib=findLibraryAction(s);
+    if(s.reading)return perform('stand');
+    if(s.inspect)return perform('carry');
+    if(lib)return perform(lib.action);
     const p = nearby(s);
     if (!p) return;
     if (p.kind === 'trail') {
@@ -327,13 +371,15 @@ export default function Garden() {
     showPanel(panel === id ? '' : id);
     if (id === 'map')
       select(
-        s.trip?.point.id ||
+        s.trip?.point.id || (hud.library&&library.id) ||
           (s.mode === 'boat' ? docks.find((d) => d.id !== s.lastDock).id : nearby(s)?.id || 'about'),
       );
   }
   function go(p, action) {
     if (!ready) return;
     if (s.focus) leave();
+    if(s.reading)standFromDesk(s);
+    s.volume=null;s.inspect=false;
     if (action === 'go') destination(s, p);
     else {
       if (!started) visit(s, entrance, 'bike');
@@ -367,6 +413,10 @@ export default function Garden() {
       if (window.history.state?.garden) window.history.back();
       else window.location.hash = 'home';
     } else if (panel) showPanel('');
+    else if(s.reading)perform('stand');
+    else if(s.libraryWalk)perform('stop');
+    else if(s.inspect)perform('carry');
+    else if(s.volume)perform('return');
     else if (s.demo) showDemo(null);
     else if (focus) leave();
     else if (s.seated || s.flight) interact();
@@ -379,7 +429,7 @@ export default function Garden() {
       back();
       return;
     }
-    if (page || failed || !ready || adjusting) return;
+    if (page || failed || !ready || adjusting || panel==='books' || e.target.matches?.('input,select')) return;
     if (!e.repeat && down && e.code === 'KeyM') {
       menu('map');
       return;
@@ -413,6 +463,16 @@ export default function Garden() {
       if (down && e.code === 'ArrowRight') change(1);
       if (down && e.code === 'ArrowLeft') change(-1);
       return;
+    }
+    if(s.reading){
+      if(down&&!e.repeat&&e.code==='KeyE')perform('stand');
+      return;
+    }
+    if(s.libraryWalk&&down&&!e.repeat&&e.code==='KeyE')return perform('stop');
+    if(s.inspect&&down&&keys[e.code])perform('carry');
+    if(down&&!e.repeat&&(e.code==='BracketLeft'||e.code==='BracketRight')){
+      const current=findLibraryAction(s)?.book;
+      if(current)perform('aim',shelfStep(current,e.code==='BracketLeft'?-1:1));
     }
     if (keys[e.code]) {
       if (
@@ -535,7 +595,10 @@ export default function Garden() {
       if (hit === focus.id && exhibits[focus.id]) change(1);
       return;
     }
-    if (s.seated || s.flight) return;
+    if (s.seated || s.flight || s.reading) return;
+    if(s.inspect)return perform('carry');
+    if(hit?.book)return perform(canTake(library.local(s.x,s.z),hit.book)?'take':'walk',hit.book);
+    if(hit?.seat)return perform('sit',hit.seat);
     if (hit === 'bike') {
       park();
       return;
@@ -580,7 +643,7 @@ export default function Garden() {
           onPointerCancel={release}
           onLostPointerCapture={release}
           onWheel={(e) => {
-            if (game.active && !focus) game.input.pace -= Math.sign(e.deltaY);
+            if (game.active && !focus&&!s.reading) game.input.pace -= Math.sign(e.deltaY);
           }}
         >
           <Boundary fail={game.failed}>
@@ -590,7 +653,7 @@ export default function Garden() {
           </Boundary>
         </div>
       )}
-      {!page && !focus && !panel && !failed && (
+      {!page && !focus && !panel && !failed && !s.reading && (
         <header className={`top${night ? ' night' : ''}${started ? '' : ' at-gate'}`}>
           <a href="#home" className="identity" aria-label="Afif Bin Akram, return to entrance">
             <span className="crest">
@@ -630,7 +693,7 @@ export default function Garden() {
               <ToolHint
                 className="map-link"
                 label="Map"
-                description="Find projects, follow a route or go straight to a stop."
+                description="Find projects, the library and garden paths."
                 shortcut={ready && 'M'}
                 onClick={() => menu('map')}
               >
@@ -686,6 +749,10 @@ export default function Garden() {
                 </a>
               </div>
             </div>
+          ) : s.reading?(
+            <Suspense fallback={<button className="pill veil lib-wait" onClick={()=>perform('stand')}>Stand up</button>}>
+              <Reader key={s.volume.id} book={s.volume} stand={()=>perform('stand')} putBack={()=>perform('return')} night={night} audio={game.audio}/>
+            </Suspense>
           ) : focus ? (
             <div className="display">
               <button className="leave pill veil" onClick={leave}>
@@ -763,7 +830,7 @@ export default function Garden() {
             </div>
           ) : (
             <>
-              {hud.plant && (
+              {!hud.library&&hud.plant && (
                 <div className="plant" ref={game.marker}>
                   <Leaf size={14} />
                   {hud.plant.name}
@@ -788,7 +855,7 @@ export default function Garden() {
                   </Control>
                 </div>
               )}
-              {!hud.seated && !flying && (
+              {!hud.library&&!hud.seated && !flying && (
                 <div className="instruments">
                   <div className="speed">
                     <Mode size={21} />
@@ -812,7 +879,7 @@ export default function Garden() {
                   )}
                 </div>
               )}
-              <div className="context">
+              {hud.library ? <LibraryControls state={s} info={hud.library} perform={perform}/>:<div className="context">
                 {status?.kind === 'trail' ? (
                   <button className="pill cream" onClick={interact}>
                     {flying ? <ArrowLeft /> : <ArrowUp />}
@@ -848,9 +915,9 @@ export default function Garden() {
                     <span>Drag to look</span>
                   </div>
                 )}
-              </div>
-              <MiniMap hud={hud} open={() => menu('map')} />
-              {!hud.seated && !flying && <Pad game={game} />}
+              </div>}
+              {!hud.library&&<MiniMap hud={hud} open={() => menu('map')} />}
+              {!hud.seated && !flying && !s.inspect&& <Pad game={game} />}
             </>
           )}
         </>
@@ -865,6 +932,7 @@ export default function Garden() {
           close={() => menu('map')}
         />
       )}
+      {panel==='books'&&<BookFinder close={()=>menu('books')} locate={book=>{showPanel('');perform('walk',book);}}/>}
       {panel === 'help' && <Instructions close={() => menu('help')} />}
       {(panel === 'menu' || panel === 'pause') && (
         <section className="paper manual menu">
@@ -880,6 +948,7 @@ export default function Garden() {
             <MapIcon />
             Garden map
           </button>
+          <button disabled={!ready} onClick={()=>go(library,'go')}><BookOpen/> Garden library</button>
           <button onClick={() => menu('help')}>
             <CircleHelp />
             Controls

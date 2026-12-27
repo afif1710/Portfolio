@@ -568,9 +568,9 @@ kbd {
   border-radius: 17px;
   border: 2px solid #fff9dfba;
   box-shadow: 0 4px 25px #081b1059;
-  background: var(--paper);
+  background: #e1e7ca;
 }
-.mini svg {
+.mini > svg {
   display: block;
   width: 100%;
 }

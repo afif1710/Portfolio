@@ -1,3 +1,4 @@
+import { findLibraryAction,libraryArea } from './library';
 import {
   bearing,
   byId,
@@ -9,6 +10,7 @@ import {
   gazebos,
   height,
   launchField,
+  library,
   stoneAt,
   perimeter,
   route,
@@ -50,6 +52,7 @@ export function startState() {
     message: '',
     until: 0,
     flight: null,
+    volume:null, reading:null,inspect:false,libraryWalk:null,
     stone: -1,
     demo: null,
     seated: null,
@@ -67,6 +70,7 @@ export function note(s, copy) {
 export function stopMotion(s) {
   Object.assign(s, {
     speed: 0,
+    libraryWalk:null,
     steer: 0,
     rowing: 0,
     pedaling: false,
@@ -85,6 +89,7 @@ export function visit(s, p, mode = 'walk') {
   Object.assign(s, pose(p), {
     mode,
     flight: null,
+    volume:null,reading:null,inspect:false,
     stone: -1,
     chime: null,
     demo: null,
@@ -97,7 +102,7 @@ export function visit(s, p, mode = 'walk') {
   // Frame the roof as well as the entrance on a map visit. Normal look
   // controls resume immediately, and pedalling eases the gaze back down.
   if (p.kind === 'gazebo') s.pitch = mode === 'bike' ? 0.21 : 0.165;
-  if (p.kind === 'trail') s.pitch = { court: 0.22, balloon: 0.41, stones: -0.34, falls: 0.08 }[p.id];
+  if (p.kind === 'trail') s.pitch = { library:.18, court: 0.22, balloon: 0.41, stones: -0.34, falls: 0.08 }[p.id];
   if (p.kind === 'trail' && p !== launchField) note(s, p.caption);
   if (mode === 'bike') s.bike = pose(s);
 }
@@ -128,7 +133,7 @@ export function stand(s) {
   visit(s, { ...center, yaw: yaw + Math.PI });
 }
 export function mount(s, canStand) {
-  if (s.seated || s.flight) return;
+  if (s.seated || s.flight || s.reading || s.volume || (s.mode==='walk'&&libraryArea(s)==='inside'))return;
   if (s.mode === 'boat') return;
   if (s.mode === 'bike') {
     const pos = pose(s);
@@ -179,6 +184,7 @@ export function crossing(s, point) {
   return line;
 }
 export function setTrip(s, point) {
+  if(s.reading)standFromDesk(s);
   if (s.flight) visit(s, launchField);
   stand(s);
   const line = s.mode === 'boat' ? crossing(s, point) : route(s, point);
@@ -330,6 +336,14 @@ function fly(s, turn, tilt, dt) {
 export function step(s, input, dt, move) {
   s.time += dt;
   if (s.focus) return;
+  if(s.libraryWalk){
+    if(input.forward||input.back||input.left||input.right||input.brake||input.turn||s.panX||s.panY){
+      stopMotion(s);
+    }else{
+      stepToShelf(s,dt,move);
+      return;
+    }
+  }
   if (s.panX || s.panY) {
     // Integrate each drag once, with a short, frame-rate independent ease.
     const amount = Math.abs(s.panX) + Math.abs(s.panY) < 0.0001 ? 1 : 1 - Math.exp(-36 * dt);
@@ -344,6 +358,7 @@ export function step(s, input, dt, move) {
     fly(s, turn, accel, dt);
     return;
   }
+  if (s.reading||s.inspect) { input.pace=0;return; }
   if (s.seated) {
     input.pace = 0;
     s.steer = damp(s.steer, turn, 10, dt);
@@ -385,13 +400,20 @@ export function step(s, input, dt, move) {
         else if (Math.hypot(delta.x, delta.z) < Math.abs(s.speed) * dt * 0.12) s.speed = 0;
         s.x = x;
         s.z = z;
+        if (Math.abs(x-library.center.x)<17 && Math.abs(z-library.center.z)<17){
+          const q=library.local(x,z);
+          if(bike && q.z<12.3 && q.z>10 && Math.abs(q.x)<2.2)enterLibrary(s);
+        }
+        if(s.volume&&distance(s,library.center)>17){
+          s.volume=null;note(s,'Book returned to its shelf');
+        }
       } else {
         s.speed = 0;
         if (s.time > s.until)
           note(s, allowed ? 'End of the trail · turn back' : 'Follow the bank to a landing');
       }
     }
-    if (bike) s.bike = pose(s);
+    if (s.mode==='bike') s.bike = pose(s);
   }
   input.pace = 0;
   if ((s.speed || turn) && !s.dragging) {
@@ -433,6 +455,7 @@ export function instrument(s) {
     boat: { ...s.boat },
     near: nearby(s),
     seated: s.seated,
+    reading:s.reading,volume:s.volume,library:findLibraryAction(s),
     altitude: s.flight ? Math.round(s.flight.altitude) : null,
     message: s.until > s.time ? s.message : '',
     auto: s.auto,
@@ -441,4 +464,46 @@ export function instrument(s) {
     route: trip?.line.slice(),
     remaining: Math.round(remaining(s)),
   };
+}
+
+export function enterLibrary(s) {
+  if(s.mode==='bike')s.bike={...library.world(2.48,12.6),yaw:library.yaw+Math.PI/2};
+  visit(s,{...library.world(0,10.25),yaw:library.yaw});
+}
+export function sitAtDesk(s,seat) {
+  if(!s.volume||s.mode!=='walk'||s.reading)return;
+  const from=pose(s);
+  stopMotion(s);
+  s.trip=null;
+  s.inspect=false;s.reading={seat,from};
+  Object.assign(s,library.world(seat.x,seat.z),{yaw:library.yaw+seat.angle,pitch:-.16});
+}
+export function standFromDesk(s){
+  if(!s.reading)return;
+  const {from}=s.reading;
+  stopMotion(s);
+  Object.assign(s,from,{reading:null});
+}
+
+function stepToShelf(s,dt,move){
+ const walk=s.libraryWalk;
+ walk.elapsed+=dt;
+ const next=walk.path[0];
+ const target=next||walk.focus;
+ const turn=bearing(heading(s,target),s.yaw);
+ const rate=clamp(turn*6,-2.45,2.45);
+ s.yaw+=rate*dt;
+ s.pitch=damp(s.pitch,next?0:walk.pitch,7,dt);
+ if(!next){
+   s.speed=0;
+   if(Math.abs(turn)<.012&&Math.abs(walk.pitch-s.pitch)<.01)s.libraryWalk=null;
+   return;
+ }
+ const remaining=distance(s,next);
+ s.speed=damp(s.speed,Math.max(0,Math.cos(turn))*Math.min(2,remaining*6),9,dt);
+ const t=Math.min(1,s.speed*dt/Math.max(.001,remaining));
+ const delta=move(s,(next.x-s.x)*t,(next.z-s.z)*t);
+ s.x+=delta.x;s.z+=delta.z;
+ if(remaining<.044)walk.path.shift();
+ if(walk.elapsed>20)stopMotion(s);
 }

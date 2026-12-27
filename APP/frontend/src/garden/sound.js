@@ -253,6 +253,57 @@ export function ambience(game, unavailable) {
   }
   ctx.onstatechange = startLayers;
 
+  // Fetch the two short paper takes only when a book is opened. Share the
+  // existing context, pause fades and mute setting with the garden.
+  let paper,
+    pendingPaper,
+    lastTurn = -Infinity,
+    take = 0;
+  function preparePaper() {
+    if (pendingPaper || paper || abort.signal.aborted) return;
+    pendingPaper = fetch('/garden/sounds/paper.wav', { signal: abort.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error('Paper sound unavailable');
+        return res.arrayBuffer();
+      })
+      .then((bytes) => ctx.decodeAudioData(bytes))
+      .then((buffer) => {
+        paper = buffer;
+      })
+      .catch(() => {
+        pendingPaper = null;
+      });
+  }
+
+  function turnPage(direction) {
+    const now = ctx.currentTime;
+    if (!paper || quiet || ctx.state !== 'running' || now - lastTurn < 0.23) return;
+    lastTurn = now;
+    for (const voice of accents) {
+      if (voice.name !== 'paper') continue;
+      voice.gain.gain.setTargetAtTime(0, now, 0.014);
+      voice.source.stop(now + 0.07);
+      accents.delete(voice);
+    }
+    const source = ctx.createBufferSource(),
+      gain = ctx.createGain();
+    source.buffer = paper;
+    source.playbackRate.value = between(0.97, 1.035);
+    gain.gain.value = take ? 0.31 : 0.39;
+    source.connect(gain);
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.setValueAtTime(0.19 * direction, now);
+      pan.pan.linearRampToValueAtTime(-0.19 * direction, now + 0.56);
+      gain.connect(pan).connect(master);
+    } else gain.connect(master);
+    const voice = { name: 'paper', source, gain };
+    accents.add(voice);
+    source.onended = () => accents.delete(voice);
+    source.start(now, (take * paper.duration) / 2, paper.duration / 2);
+    take = 1 - take;
+  }
+
   function play(name, volume, pan, rate) {
     let buffer = details,
       offset = 0,
@@ -309,6 +360,8 @@ export function ambience(game, unavailable) {
   }
   const score = movementSounds(play, loop);
   return {
+    preparePaper,
+    turnPage,
     update(world) {
       if (lastKey !== game.s.chime) {
         lastKey = game.s.chime;

@@ -1,0 +1,2527 @@
+Garden library
+
+Text editions of public-domain works. Illustrations, digitization notices and some front matter are omitted. Line breaks and typography have been adapted for the reader. Original editions, translators and publication details can be consulted in the linked Project Gutenberg catalogue records. These materials are public domain in the United States. Rights can vary by country.
+
+Alice’s Adventures in Wonderland — Lewis Carroll
+https://www.gutenberg.org/ebooks/11
+
+Through the Looking-Glass — Lewis Carroll
+https://www.gutenberg.org/ebooks/12
+
+The Wonderful Wizard of Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/55
+
+Peter Pan — J. M. Barrie
+https://www.gutenberg.org/ebooks/16
+
+The Wind in the Willows — Kenneth Grahame
+https://www.gutenberg.org/ebooks/289
+
+The Happy Prince and Other Tales — Oscar Wilde
+https://www.gutenberg.org/ebooks/902
+
+The Tale of Peter Rabbit — Beatrix Potter
+https://www.gutenberg.org/ebooks/14838
+
+The Jungle Book — Rudyard Kipling
+https://www.gutenberg.org/ebooks/236
+
+Fairy Tales — Hans Christian Andersen
+https://www.gutenberg.org/ebooks/27200
+
+A Little Princess — Frances Hodgson Burnett
+https://www.gutenberg.org/ebooks/146
+
+The Adventures of Sherlock Holmes — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/1661
+
+A Study in Scarlet — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/244
+
+The Hound of the Baskervilles — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/2852
+
+The Memoirs of Sherlock Holmes — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/834
+
+The Return of Sherlock Holmes — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/108
+
+The Sign of the Four — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/2097
+
+The Valley of Fear — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/3289
+
+The Innocence of Father Brown — G. K. Chesterton
+https://www.gutenberg.org/ebooks/204
+
+The Wisdom of Father Brown — G. K. Chesterton
+https://www.gutenberg.org/ebooks/223
+
+The Moonstone — Wilkie Collins
+https://www.gutenberg.org/ebooks/155
+
+Treasure Island — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/120
+
+Kidnapped — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/421
+
+Robinson Crusoe — Daniel Defoe
+https://www.gutenberg.org/ebooks/521
+
+Around the World in Eighty Days — Jules Verne
+https://www.gutenberg.org/ebooks/103
+
+Twenty Thousand Leagues under the Sea — Jules Verne
+https://www.gutenberg.org/ebooks/164
+
+A Journey to the Centre of the Earth — Jules Verne
+https://www.gutenberg.org/ebooks/18857
+
+The Call of the Wild — Jack London
+https://www.gutenberg.org/ebooks/215
+
+White Fang — Jack London
+https://www.gutenberg.org/ebooks/910
+
+The Scarlet Pimpernel — Baroness Orczy
+https://www.gutenberg.org/ebooks/60
+
+The Adventures of Tom Sawyer — Mark Twain
+https://www.gutenberg.org/ebooks/74
+
+The Canterville Ghost — Oscar Wilde
+https://www.gutenberg.org/ebooks/14522
+
+More Ghost Stories — M. R. James
+https://www.gutenberg.org/ebooks/9629
+
+A Thin Ghost and Others — M. R. James
+https://www.gutenberg.org/ebooks/20387
+
+Dr. Jekyll and Mr. Hyde — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/42
+
+The Legend of Sleepy Hollow — Washington Irving
+https://www.gutenberg.org/ebooks/41
+
+The Empty House and Other Ghost Stories — Algernon Blackwood
+https://www.gutenberg.org/ebooks/14471
+
+The Red Room — H. G. Wells
+https://www.gutenberg.org/ebooks/23218
+
+The Phantom of the Opera — Gaston Leroux
+https://www.gutenberg.org/ebooks/175
+
+The Willows — Algernon Blackwood
+https://www.gutenberg.org/ebooks/11438
+
+The Turn of the Screw — Henry James
+https://www.gutenberg.org/ebooks/209
+
+The Mind and Its Education — George Herbert Betts
+https://www.gutenberg.org/ebooks/20220
+
+How to Live on 24 Hours a Day — Arnold Bennett
+https://www.gutenberg.org/ebooks/2274
+
+As a Man Thinketh — James Allen
+https://www.gutenberg.org/ebooks/4507
+
+The Principles of Psychology, Vol. I — William James
+https://www.gutenberg.org/ebooks/57628
+
+How We Think — John Dewey
+https://www.gutenberg.org/ebooks/37423
+
+Talks to Teachers on Psychology — William James
+https://www.gutenberg.org/ebooks/16287
+
+Walden — Henry David Thoreau
+https://www.gutenberg.org/ebooks/205
+
+Meditations — Marcus Aurelius
+https://www.gutenberg.org/ebooks/2680
+
+Timaeus — Plato
+https://www.gutenberg.org/ebooks/1572
+
+The Art of Public Speaking — Dale Carnegie & J. Berg Esenwein
+https://www.gutenberg.org/ebooks/16317
+
+The Time Machine — H. G. Wells
+https://www.gutenberg.org/ebooks/35
+
+The War of the Worlds — H. G. Wells
+https://www.gutenberg.org/ebooks/36
+
+The Invisible Man — H. G. Wells
+https://www.gutenberg.org/ebooks/5230
+
+The First Men in the Moon — H. G. Wells
+https://www.gutenberg.org/ebooks/1013
+
+The Island of Doctor Moreau — H. G. Wells
+https://www.gutenberg.org/ebooks/159
+
+The Mysterious Island — Jules Verne
+https://www.gutenberg.org/ebooks/1268
+
+From the Earth to the Moon and Around the Moon — Jules Verne
+https://www.gutenberg.org/ebooks/83
+
+The Lost World — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/139
+
+Frankenstein — Mary Shelley
+https://www.gutenberg.org/ebooks/84
+
+Flatland — Edwin A. Abbott
+https://www.gutenberg.org/ebooks/201
+
+My Garden Acquaintance — James Russell Lowell
+https://www.gutenberg.org/ebooks/880
+
+The Natural History of Selborne — Gilbert White
+https://www.gutenberg.org/ebooks/1408
+
+A Garden Diary — Emily Lawless
+https://www.gutenberg.org/ebooks/51477
+
+The Naturalist on the River Amazons — Henry Walter Bates
+https://www.gutenberg.org/ebooks/2440
+
+The Life of the Bee — Maurice Maeterlinck
+https://www.gutenberg.org/ebooks/4511
+
+The Voyage of the Beagle — Charles Darwin
+https://www.gutenberg.org/ebooks/944
+
+The Mountains of California — John Muir
+https://www.gutenberg.org/ebooks/10012
+
+The Wild Flowers of California — Mary Elizabeth Parsons
+https://www.gutenberg.org/ebooks/38886
+
+A Garden of Peace — F. Frankfort Moore
+https://www.gutenberg.org/ebooks/51940
+
+The Birds of Shakespeare — Archibald Geikie
+https://www.gutenberg.org/ebooks/73281
+
+Pride and Prejudice — Jane Austen
+https://www.gutenberg.org/ebooks/1342
+
+Sense and Sensibility — Jane Austen
+https://www.gutenberg.org/ebooks/161
+
+Emma — Jane Austen
+https://www.gutenberg.org/ebooks/158
+
+Little Women — Louisa May Alcott
+https://www.gutenberg.org/ebooks/514
+
+Anne of Green Gables — L. M. Montgomery
+https://www.gutenberg.org/ebooks/45
+
+Heidi — Johanna Spyri
+https://www.gutenberg.org/ebooks/46409
+
+A Christmas Carol — Charles Dickens
+https://www.gutenberg.org/ebooks/46
+
+Great Expectations — Charles Dickens
+https://www.gutenberg.org/ebooks/1400
+
+The Secret Garden — Frances Hodgson Burnett
+https://www.gutenberg.org/ebooks/113
+
+Middlemarch — George Eliot
+https://www.gutenberg.org/ebooks/145
+
+Additional English editions
+
+The illustrated selections use original plates from the linked English editions. Scientific texts are reading editions. Use the edition link in the reader for the original diagrams, formulae and layout.
+
+The Rocket Book — Peter Newell
+https://www.gutenberg.org/ebooks/17104
+
+The Slant Book — Peter Newell
+https://www.gutenberg.org/ebooks/17254
+
+The Tale of Tom Kitten — Beatrix Potter
+https://www.gutenberg.org/ebooks/14837
+
+The Tale of Jemima Puddle-Duck — Beatrix Potter
+https://www.gutenberg.org/ebooks/14814
+
+The Tale of Mr. Jeremy Fisher — Beatrix Potter
+https://www.gutenberg.org/ebooks/15077
+
+The Tale of Benjamin Bunny — Beatrix Potter
+https://www.gutenberg.org/ebooks/14407
+
+The Tale of Squirrel Nutkin — Beatrix Potter
+https://www.gutenberg.org/ebooks/14872
+
+The Tale of the Flopsy Bunnies — Beatrix Potter
+https://www.gutenberg.org/ebooks/14220
+
+The Tale of Timmy Tiptoes — Beatrix Potter
+https://www.gutenberg.org/ebooks/14797
+
+The Tailor of Gloucester — Beatrix Potter
+https://www.gutenberg.org/ebooks/14868
+
+The Tale of Ginger and Pickles — Beatrix Potter
+https://www.gutenberg.org/ebooks/14877
+
+The Tale of the Pie and the Patty Pan — Beatrix Potter
+https://www.gutenberg.org/ebooks/15234
+
+The Tale of Samuel Whiskers — Beatrix Potter
+https://www.gutenberg.org/ebooks/15575
+
+The Princess and the Goblin — George MacDonald
+https://www.gutenberg.org/ebooks/708
+
+The Princess and Curdie — George MacDonald
+https://www.gutenberg.org/ebooks/709
+
+The Phoenix and the Carpet — E. Nesbit
+https://www.gutenberg.org/ebooks/836
+
+The Story of the Amulet — E. Nesbit
+https://www.gutenberg.org/ebooks/837
+
+The Enchanted Castle — E. Nesbit
+https://www.gutenberg.org/ebooks/3536
+
+The Marvelous Land of Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/54
+
+Dorothy and the Wizard in Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/420
+
+The Road to Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/485
+
+The Emerald City of Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/517
+
+The Patchwork Girl of Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/955
+
+Tik-Tok of Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/956
+
+The Scarecrow of Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/957
+
+The Light Princess — George MacDonald
+https://www.gutenberg.org/ebooks/697
+
+At the Back of the North Wind — George MacDonald
+https://www.gutenberg.org/ebooks/225
+
+The Land of the Blue Flower — Frances Hodgson Burnett
+https://www.gutenberg.org/ebooks/5302
+
+A Kidnapped Santa Claus — L. Frank Baum
+https://www.gutenberg.org/ebooks/519
+
+The Life and Adventures of Santa Claus — L. Frank Baum
+https://www.gutenberg.org/ebooks/520
+
+Twilight Land — Howard Pyle
+https://www.gutenberg.org/ebooks/1751
+
+A Double Story — George MacDonald
+https://www.gutenberg.org/ebooks/5676
+
+Racketty-Packetty House, as Told by Queen Crosspatch — Frances Hodgson Burnett
+https://www.gutenberg.org/ebooks/8574
+
+The Cuckoo Clock — Mrs. Molesworth
+https://www.gutenberg.org/ebooks/15569
+
+The Brownies and Other Tales — Juliana Horatia Ewing
+https://www.gutenberg.org/ebooks/16052
+
+The Wonderful Adventures of Nils — Selma Lagerlöf
+https://www.gutenberg.org/ebooks/10935
+
+The Adventures of Reddy Fox — Thornton W. Burgess
+https://www.gutenberg.org/ebooks/1825
+
+The Burgess Animal Book for Children — Thornton W. Burgess
+https://www.gutenberg.org/ebooks/2441
+
+Old Mother West Wind — Thornton W. Burgess
+https://www.gutenberg.org/ebooks/2557
+
+Just So Stories — Rudyard Kipling
+https://www.gutenberg.org/ebooks/2781
+
+The Burgess Bird Book for Children — Thornton W. Burgess
+https://www.gutenberg.org/ebooks/3074
+
+Blacky the Crow — Thornton W. Burgess
+https://www.gutenberg.org/ebooks/4979
+
+Old Granny Fox — Thornton W. Burgess
+https://www.gutenberg.org/ebooks/4980
+
+The Adventures of Jerry Muskrat — Thornton W. Burgess
+https://www.gutenberg.org/ebooks/5110
+
+Mrs. Peter Rabbit — Thornton W. Burgess
+https://www.gutenberg.org/ebooks/5791
+
+The Adventures of Johnny Chuck — Thornton W. Burgess
+https://www.gutenberg.org/ebooks/5844
+
+The Story of Miss Moppet — Beatrix Potter
+https://www.gutenberg.org/ebooks/14848
+
+The Tale of Mrs. Tiggy-Winkle — Beatrix Potter
+https://www.gutenberg.org/ebooks/12103
+
+Aesop’s Fables — Aesop
+https://www.gutenberg.org/ebooks/21
+
+The Golden Road — L. M. Montgomery
+https://www.gutenberg.org/ebooks/316
+
+Little Lord Fauntleroy — Frances Hodgson Burnett
+https://www.gutenberg.org/ebooks/479
+
+Rebecca of Sunnybrook Farm — Kate Douglas Smith Wiggin
+https://www.gutenberg.org/ebooks/498
+
+Rewards and Fairies — Rudyard Kipling
+https://www.gutenberg.org/ebooks/556
+
+The Great Big Treasury of Beatrix Potter — Beatrix Potter
+https://www.gutenberg.org/ebooks/572
+
+A Collection of Beatrix Potter Stories — Beatrix Potter
+https://www.gutenberg.org/ebooks/582
+
+The Heroes — Charles Kingsley
+https://www.gutenberg.org/ebooks/677
+
+The Birds’ Christmas Carol — Kate Douglas Smith Wiggin
+https://www.gutenberg.org/ebooks/721
+
+The Wouldbegoods — E. Nesbit
+https://www.gutenberg.org/ebooks/794
+
+The Water-Babies — Charles Kingsley
+https://www.gutenberg.org/ebooks/1018
+
+New Chronicles of Rebecca — Kate Douglas Smith Wiggin
+https://www.gutenberg.org/ebooks/1375
+
+Beautiful Stories from Shakespeare — E. Nesbit
+https://www.gutenberg.org/ebooks/1430
+
+Madam How and Lady Why — Charles Kingsley
+https://www.gutenberg.org/ebooks/1697
+
+The Prince and the Pauper — Mark Twain
+https://www.gutenberg.org/ebooks/1837
+
+The Diary of a Goose Girl — Kate Douglas Smith Wiggin
+https://www.gutenberg.org/ebooks/1867
+
+The Flag-Raising — Kate Douglas Smith Wiggin
+https://www.gutenberg.org/ebooks/2315
+
+Jack and Jill — Louisa May Alcott
+https://www.gutenberg.org/ebooks/2786
+
+An Old-Fashioned Girl — Louisa May Alcott
+https://www.gutenberg.org/ebooks/2787
+
+The Brown Fairy Book — Andrew Lang
+https://www.gutenberg.org/ebooks/3282
+
+Under the Lilacs — Louisa May Alcott
+https://www.gutenberg.org/ebooks/3795
+
+The Game of Logic — Lewis Carroll
+https://www.gutenberg.org/ebooks/4763
+
+What Katy Did at School — Susan Coolidge
+https://www.gutenberg.org/ebooks/5141
+
+Hildegarde’s Neighbors — Laura Elizabeth Howe Richards
+https://www.gutenberg.org/ebooks/5259
+
+Marjorie’s Three Gifts — Louisa May Alcott
+https://www.gutenberg.org/ebooks/5352
+
+Jan of the Windmill — Juliana Horatia Ewing
+https://www.gutenberg.org/ebooks/5601
+
+A Garland for Girls — Louisa May Alcott
+https://www.gutenberg.org/ebooks/5830
+
+The Story Hour — Kate Douglas Smith Wiggin
+https://www.gutenberg.org/ebooks/5835
+
+Cornelli — Johanna Spyri
+https://www.gutenberg.org/ebooks/6380
+
+Rosy — Mrs. Molesworth
+https://www.gutenberg.org/ebooks/6676
+
+A Rough Shaking — George MacDonald
+https://www.gutenberg.org/ebooks/8886
+
+What Katy Did — Susan Coolidge
+https://www.gutenberg.org/ebooks/8994
+
+What Katy Did Next — Susan Coolidge
+https://www.gutenberg.org/ebooks/8995
+
+Rico and Wiseli — Johanna Spyri
+https://www.gutenberg.org/ebooks/9075
+
+Moni the Goat-Boy — Johanna Spyri
+https://www.gutenberg.org/ebooks/9383
+
+The Green Satin Gown — Laura Elizabeth Howe Richards
+https://www.gutenberg.org/ebooks/9397
+
+What Sami Sings with the Birds — Johanna Spyri
+https://www.gutenberg.org/ebooks/9482
+
+Gutta-Percha Willie the Working Genius — George MacDonald
+https://www.gutenberg.org/ebooks/10093
+
+Little Saint Elizabeth and Other Stories — Frances Hodgson Burnett
+https://www.gutenberg.org/ebooks/10466
+
+The Story of Patsy — Kate Douglas Smith Wiggin
+https://www.gutenberg.org/ebooks/13506
+
+Toni, the Little Woodcarver — Johanna Spyri
+https://www.gutenberg.org/ebooks/14128
+
+Polly Oliver’s Problem — Kate Douglas Smith Wiggin
+https://www.gutenberg.org/ebooks/15630
+
+The Mysterious Affair at Styles — Agatha Christie
+https://www.gutenberg.org/ebooks/863
+
+The Secret Adversary — Agatha Christie
+https://www.gutenberg.org/ebooks/1155
+
+Arsène Lupin — Maurice Leblanc
+https://www.gutenberg.org/ebooks/4014
+
+The Hollow Needle — Maurice Leblanc
+https://www.gutenberg.org/ebooks/4017
+
+The Leavenworth Case — Anna Katharine Green
+https://www.gutenberg.org/ebooks/4047
+
+The Man Who Was Thursday — G. K. Chesterton
+https://www.gutenberg.org/ebooks/1695
+
+The Club of Queer Trades — G. K. Chesterton
+https://www.gutenberg.org/ebooks/1696
+
+The Amateur Cracksman — E. W. Hornung
+https://www.gutenberg.org/ebooks/706
+
+Raffles: Further Adventures of the Amateur Cracksman — E. W. Hornung
+https://www.gutenberg.org/ebooks/707
+
+The Circular Staircase — Mary Roberts Rinehart
+https://www.gutenberg.org/ebooks/434
+
+The Paradise Mystery — J. S. Fletcher
+https://www.gutenberg.org/ebooks/5308
+
+John Thorndyke’s Cases — R. Austin Freeman
+https://www.gutenberg.org/ebooks/13882
+
+Four Max Carrados Detective Stories — Ernest Bramah
+https://www.gutenberg.org/ebooks/12932
+
+The Red Thumb Mark — R. Austin Freeman
+https://www.gutenberg.org/ebooks/11128
+
+The Man Who Knew Too Much — G. K. Chesterton
+https://www.gutenberg.org/ebooks/1720
+
+The Man in Lower Ten — Mary Roberts Rinehart
+https://www.gutenberg.org/ebooks/1869
+
+The Bat — Stephen Vincent Benét
+https://www.gutenberg.org/ebooks/2019
+
+The Haunted Hotel — Wilkie Collins
+https://www.gutenberg.org/ebooks/170
+
+The Count’s Millions — Emile Gaboriau
+https://www.gutenberg.org/ebooks/305
+
+Where There’s a Will — Mary Roberts Rinehart
+https://www.gutenberg.org/ebooks/330
+
+Tales of Terror and Mystery — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/537
+
+Baron Trigault’s Vengeance — Emile Gaboriau
+https://www.gutenberg.org/ebooks/547
+
+A Strange Disappearance — Anna Katharine Green
+https://www.gutenberg.org/ebooks/1167
+
+The Crystal Stopper — Maurice Leblanc
+https://www.gutenberg.org/ebooks/1563
+
+The Breaking Point — Mary Roberts Rinehart
+https://www.gutenberg.org/ebooks/1601
+
+Miss or Mrs.? — Wilkie Collins
+https://www.gutenberg.org/ebooks/1621
+
+The Law and the Lady — Wilkie Collins
+https://www.gutenberg.org/ebooks/1622
+
+After Dark — Wilkie Collins
+https://www.gutenberg.org/ebooks/1626
+
+My Lady’s Money — Wilkie Collins
+https://www.gutenberg.org/ebooks/1628
+
+"I Say No" — Wilkie Collins
+https://www.gutenberg.org/ebooks/1629
+
+The Mystery of Orcival — Emile Gaboriau
+https://www.gutenberg.org/ebooks/1651
+
+The Secret of the Night — Gaston Leroux
+https://www.gutenberg.org/ebooks/1686
+
+Dead Men Tell No Tales — E. W. Hornung
+https://www.gutenberg.org/ebooks/1703
+
+Manalive — G. K. Chesterton
+https://www.gutenberg.org/ebooks/1718
+
+The Trees of Pride — G. K. Chesterton
+https://www.gutenberg.org/ebooks/1721
+
+Other People’s Money — Emile Gaboriau
+https://www.gutenberg.org/ebooks/1748
+
+The Woman in the Alcove — Anna Katharine Green
+https://www.gutenberg.org/ebooks/1851
+
+Initials Only — Anna Katharine Green
+https://www.gutenberg.org/ebooks/1857
+
+Sight Unseen — Mary Roberts Rinehart
+https://www.gutenberg.org/ebooks/1960
+
+The Confession — Mary Roberts Rinehart
+https://www.gutenberg.org/ebooks/1963
+
+A Poor Wise Man — Mary Roberts Rinehart
+https://www.gutenberg.org/ebooks/1970
+
+The Legacy of Cain — Wilkie Collins
+https://www.gutenberg.org/ebooks/1975
+
+The Adventure of Wisteria Lodge — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/2343
+
+The Adventure of the Cardboard Box — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/2344
+
+The Adventure of the Red Circle — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/2345
+
+The Adventure of the Bruce-Partington Plans — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/2346
+
+The Adventure of the Dying Detective — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/2347
+
+The Disappearance of Lady Frances Carfax — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/2348
+
+Caught in the Net — Emile Gaboriau
+https://www.gutenberg.org/ebooks/2451
+
+The Clue of the Twisted Candle — Edgar Wallace
+https://www.gutenberg.org/ebooks/2688
+
+The Champdoce Mystery — Emile Gaboriau
+https://www.gutenberg.org/ebooks/2736
+
+The Green Mummy — Fergus Hume
+https://www.gutenberg.org/ebooks/2868
+
+The Gold Bag — Carolyn Wells
+https://www.gutenberg.org/ebooks/2883
+
+The Golden Slipper — Anna Katharine Green
+https://www.gutenberg.org/ebooks/3071
+
+Within an Inch of His Life — Emile Gaboriau
+https://www.gutenberg.org/ebooks/3336
+
+The Mystery of a Hansom Cab — Fergus Hume
+https://www.gutenberg.org/ebooks/4223
+
+The Secret Passage — Fergus Hume
+https://www.gutenberg.org/ebooks/4531
+
+The Mayor’s Wife — Anna Katharine Green
+https://www.gutenberg.org/ebooks/4767
+
+Hilda Wade, a Woman with Tenacity of Purpose — Grant Allen
+https://www.gutenberg.org/ebooks/4903
+
+Number Seventeen — Louis Tracy
+https://www.gutenberg.org/ebooks/4996
+
+Raspberry Jam — Carolyn Wells
+https://www.gutenberg.org/ebooks/5335
+
+The Extraordinary Adventures of Arsène Lupin — Maurice Leblanc
+https://www.gutenberg.org/ebooks/6133
+
+Vicky Van — Carolyn Wells
+https://www.gutenberg.org/ebooks/6159
+
+In the Fog — Richard Harding Davis
+https://www.gutenberg.org/ebooks/7884
+
+The Eight Strokes of the Clock — Maurice Leblanc
+https://www.gutenberg.org/ebooks/7896
+
+The Orange-Yellow Diamond — J. S. Fletcher
+https://www.gutenberg.org/ebooks/9297
+
+Scarhaven Keep — J. S. Fletcher
+https://www.gutenberg.org/ebooks/9807
+
+The Talleyrand Maxim — J. S. Fletcher
+https://www.gutenberg.org/ebooks/9834
+
+The Middle of Things — J. S. Fletcher
+https://www.gutenberg.org/ebooks/9902
+
+The Postmaster’s Daughter — Louis Tracy
+https://www.gutenberg.org/ebooks/10110
+
+The Middle Temple Murder — J. S. Fletcher
+https://www.gutenberg.org/ebooks/10373
+
+The Rayner-Slade Amalgamation — J. S. Fletcher
+https://www.gutenberg.org/ebooks/10443
+
+The Vanishing Man — R. Austin Freeman
+https://www.gutenberg.org/ebooks/10476
+
+The Old Man in the Corner — Emmuska Orczy Orczy
+https://www.gutenberg.org/ebooks/10556
+
+The Uttermost Farthing — R. Austin Freeman
+https://www.gutenberg.org/ebooks/12028
+
+The Mystery of 31 New Inn — R. Austin Freeman
+https://www.gutenberg.org/ebooks/12187
+
+The Shadow of the Rope — E. W. Hornung
+https://www.gutenberg.org/ebooks/12590
+
+The Teeth of the Tiger — Maurice Leblanc
+https://www.gutenberg.org/ebooks/13058
+
+The Stowmarket Mystery — Louis Tracy
+https://www.gutenberg.org/ebooks/14853
+
+The Diamond Master — Jacques Futrelle
+https://www.gutenberg.org/ebooks/14896
+
+Red Money — Fergus Hume
+https://www.gutenberg.org/ebooks/15356
+
+The Silent House — Fergus Hume
+https://www.gutenberg.org/ebooks/19069
+
+The Daffodil Mystery — Edgar Wallace
+https://www.gutenberg.org/ebooks/20912
+
+The Angel of Terror — Edgar Wallace
+https://www.gutenberg.org/ebooks/21530
+
+The Albert Gate Mystery Being Further Adventures of Reginald Brett, Barrister Detective — Louis Tracy
+https://www.gutenberg.org/ebooks/23150
+
+The Bishop’s Secret — Fergus Hume
+https://www.gutenberg.org/ebooks/23474
+
+The Eye of Osiris — R. Austin Freeman
+https://www.gutenberg.org/ebooks/24201
+
+Jack O’ Judgment — Edgar Wallace
+https://www.gutenberg.org/ebooks/24767
+
+The Opal Serpent — Fergus Hume
+https://www.gutenberg.org/ebooks/24769
+
+The Green Rust — Edgar Wallace
+https://www.gutenberg.org/ebooks/24929
+
+The Count of Monte Cristo — Alexandre Dumas
+https://www.gutenberg.org/ebooks/1184
+
+The Three Musketeers — Alexandre Dumas
+https://www.gutenberg.org/ebooks/1257
+
+Captain Blood — Rafael Sabatini
+https://www.gutenberg.org/ebooks/1965
+
+King Solomon’s Mines — H. Rider Haggard
+https://www.gutenberg.org/ebooks/2166
+
+Kim — Rudyard Kipling
+https://www.gutenberg.org/ebooks/2226
+
+The Sea-Wolf — Jack London
+https://www.gutenberg.org/ebooks/1074
+
+The Coral Island — R. M. Ballantyne
+https://www.gutenberg.org/ebooks/646
+
+Typhoon — Joseph Conrad
+https://www.gutenberg.org/ebooks/1142
+
+Ivanhoe — Walter Scott
+https://www.gutenberg.org/ebooks/82
+
+Life on the Mississippi — Mark Twain
+https://www.gutenberg.org/ebooks/245
+
+Tom Sawyer Abroad — Mark Twain
+https://www.gutenberg.org/ebooks/91
+
+The Further Adventures of Robinson Crusoe — Daniel Defoe
+https://www.gutenberg.org/ebooks/561
+
+Michael Strogoff — Jules Verne
+https://www.gutenberg.org/ebooks/1842
+
+Scaramouche — Rafael Sabatini
+https://www.gutenberg.org/ebooks/1947
+
+Travels with a Donkey in the Cévennes — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/535
+
+South: The Story of Shackleton’s Last Expedition — Ernest Henry Shackleton
+https://www.gutenberg.org/ebooks/5199
+
+Tarzan of the Apes — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/78
+
+The Return of Tarzan — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/81
+
+The Beasts of Tarzan — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/85
+
+The Son of Tarzan — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/90
+
+Tarzan and the Jewels of Opar — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/92
+
+Jungle Tales of Tarzan — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/106
+
+The Secret Sharer — Joseph Conrad
+https://www.gutenberg.org/ebooks/220
+
+St. Ives — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/322
+
+The Mucker — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/331
+
+Edinburgh — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/382
+
+The Shadow Line — Joseph Conrad
+https://www.gutenberg.org/ebooks/451
+
+The Bride of Lammermoor — Walter Scott
+https://www.gutenberg.org/ebooks/471
+
+The Silverado Squatters — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/516
+
+Youth, a Narrative — Joseph Conrad
+https://www.gutenberg.org/ebooks/525
+
+An Inland Voyage — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/534
+
+Catriona — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/589
+
+Love of Life, and Other Stories — Jack London
+https://www.gutenberg.org/ebooks/710
+
+The Red One — Jack London
+https://www.gutenberg.org/ebooks/788
+
+The Last of the Mohicans — James Fenimore Cooper
+https://www.gutenberg.org/ebooks/940
+
+American Notes — Rudyard Kipling
+https://www.gutenberg.org/ebooks/977
+
+The Night-Born — Jack London
+https://www.gutenberg.org/ebooks/1029
+
+The Arrow of Gold — Joseph Conrad
+https://www.gutenberg.org/ebooks/1083
+
+Adventure — Jack London
+https://www.gutenberg.org/ebooks/1163
+
+Tales of Unrest — Joseph Conrad
+https://www.gutenberg.org/ebooks/1202
+
+The Underground City — Jules Verne
+https://www.gutenberg.org/ebooks/1355
+
+The Talisman — Walter Scott
+https://www.gutenberg.org/ebooks/1377
+
+Mistress Wilding — Rafael Sabatini
+https://www.gutenberg.org/ebooks/1457
+
+The Black Dwarf — Walter Scott
+https://www.gutenberg.org/ebooks/1460
+
+A Legend of Montrose — Walter Scott
+https://www.gutenberg.org/ebooks/1461
+
+Chance — Joseph Conrad
+https://www.gutenberg.org/ebooks/1476
+
+Kenilworth — Walter Scott
+https://www.gutenberg.org/ebooks/1606
+
+The Adventures of Gerard — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/1644
+
+The Survivors of the Chancellor — Jules Verne
+https://www.gutenberg.org/ebooks/1652
+
+Child of Storm — H. Rider Haggard
+https://www.gutenberg.org/ebooks/1711
+
+Michael, Brother of Jerry — Jack London
+https://www.gutenberg.org/ebooks/1730
+
+El Dorado — Emmuska Orczy Orczy
+https://www.gutenberg.org/ebooks/1752
+
+The Pathfinder — James Fenimore Cooper
+https://www.gutenberg.org/ebooks/1880
+
+Long Odds — H. Rider Haggard
+https://www.gutenberg.org/ebooks/1918
+
+The Path of the King — John Buchan
+https://www.gutenberg.org/ebooks/1966
+
+Waverley — Walter Scott
+https://www.gutenberg.org/ebooks/2034
+
+In Search of the Castaways — Jules Verne
+https://www.gutenberg.org/ebooks/2083
+
+The Pioneers — James Fenimore Cooper
+https://www.gutenberg.org/ebooks/2275
+
+The Son of the Wolf — Jack London
+https://www.gutenberg.org/ebooks/2377
+
+Queen Sheba’s Ring — H. Rider Haggard
+https://www.gutenberg.org/ebooks/2602
+
+The Vicomte De Bragelonne — Alexandre Dumas
+https://www.gutenberg.org/ebooks/2609
+
+The Historical Nights’ Entertainment — Rafael Sabatini
+https://www.gutenberg.org/ebooks/2636
+
+Ten Years Later — Alexandre Dumas
+https://www.gutenberg.org/ebooks/2681
+
+The Snare — Rafael Sabatini
+https://www.gutenberg.org/ebooks/2687
+
+Louise De La Vallière — Alexandre Dumas
+https://www.gutenberg.org/ebooks/2710
+
+The Man in the Iron Mask — Alexandre Dumas
+https://www.gutenberg.org/ebooks/2759
+
+Benita, an African Romance — H. Rider Haggard
+https://www.gutenberg.org/ebooks/2761
+
+The Elusive Pimpernel — Emmuska Orczy Orczy
+https://www.gutenberg.org/ebooks/2785
+
+The Light That Failed — Rudyard Kipling
+https://www.gutenberg.org/ebooks/2876
+
+Following the Equator — Mark Twain
+https://www.gutenberg.org/ebooks/2895
+
+The Tavern Knight — Rafael Sabatini
+https://www.gutenberg.org/ebooks/3030
+
+The Giant Raft — Jules Verne
+https://www.gutenberg.org/ebooks/3091
+
+The Wanderer’s Necklace — H. Rider Haggard
+https://www.gutenberg.org/ebooks/3097
+
+The Innocents Abroad — Mark Twain
+https://www.gutenberg.org/ebooks/3176
+
+Roughing It — Mark Twain
+https://www.gutenberg.org/ebooks/3177
+
+Some Rambling Notes of an Idle Excursion — Mark Twain
+https://www.gutenberg.org/ebooks/3182
+
+The Deerslayer — James Fenimore Cooper
+https://www.gutenberg.org/ebooks/3285
+
+The Sea-hawk — Rafael Sabatini
+https://www.gutenberg.org/ebooks/3294
+
+Huntingtower — John Buchan
+https://www.gutenberg.org/ebooks/3782
+
+In the Reign of Terror — G. A. Henty
+https://www.gutenberg.org/ebooks/3785
+
+Oak Openings — James Fenimore Cooper
+https://www.gutenberg.org/ebooks/4215
+
+In Freedom’s Cause — G. A. Henty
+https://www.gutenberg.org/ebooks/4792
+
+Jack Tier — James Fenimore Cooper
+https://www.gutenberg.org/ebooks/4796
+
+How I Found Livingstone — Henry M. Stanley
+https://www.gutenberg.org/ebooks/5157
+
+The League of the Scarlet Pimpernel — Emmuska Orczy Orczy
+https://www.gutenberg.org/ebooks/5805
+
+The Prairie — James Fenimore Cooper
+https://www.gutenberg.org/ebooks/6450
+
+By Pike and Dyke — G. A. Henty
+https://www.gutenberg.org/ebooks/6952
+
+By England’s Aid — G. A. Henty
+https://www.gutenberg.org/ebooks/6953
+
+Bonnie Prince Charlie — G. A. Henty
+https://www.gutenberg.org/ebooks/7006
+
+Beric the Briton — G. A. Henty
+https://www.gutenberg.org/ebooks/7037
+
+Five Children and It — E. Nesbit
+https://www.gutenberg.org/ebooks/778
+
+The King in Yellow — Robert W. Chambers
+https://www.gutenberg.org/ebooks/8492
+
+The Yellow Wallpaper — Charlotte Perkins Gilman
+https://www.gutenberg.org/ebooks/1952
+
+The Raven — Edgar Allan Poe
+https://www.gutenberg.org/ebooks/1065
+
+Grimms’ Fairy Tales — Jacob Grimm
+https://www.gutenberg.org/ebooks/2591
+
+The Magic of Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/419
+
+The Blue Fairy Book — Andrew Lang
+https://www.gutenberg.org/ebooks/503
+
+The Lost Princess of Oz — L. Frank Baum
+https://www.gutenberg.org/ebooks/959
+
+American Fairy Tales — L. Frank Baum
+https://www.gutenberg.org/ebooks/4357
+
+Through the Magic Door — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/5317
+
+The Book of Wonder — Lord Dunsany
+https://www.gutenberg.org/ebooks/7477
+
+Fifty-One Tales — Lord Dunsany
+https://www.gutenberg.org/ebooks/7838
+
+A Dreamer’s Tales — Lord Dunsany
+https://www.gutenberg.org/ebooks/8129
+
+Time and the Gods — Lord Dunsany
+https://www.gutenberg.org/ebooks/8183
+
+The Gods of Pegana — Lord Dunsany
+https://www.gutenberg.org/ebooks/8395
+
+Ghost Stories of an Antiquary — M. R. James
+https://www.gutenberg.org/ebooks/8486
+
+The House of the Seven Gables — Nathaniel Hawthorne
+https://www.gutenberg.org/ebooks/77
+
+The Well at the World’s End — William Morris
+https://www.gutenberg.org/ebooks/169
+
+Child Christopher and Goldilind the Fair — William Morris
+https://www.gutenberg.org/ebooks/234
+
+The Captain of the Polestar, and Other Tales — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/294
+
+Phantastes — George MacDonald
+https://www.gutenberg.org/ebooks/325
+
+The Merry Men, and Other Tales and Fables — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/344
+
+The Parasite — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/355
+
+Tales and Fantasies — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/426
+
+The Master Key — L. Frank Baum
+https://www.gutenberg.org/ebooks/436
+
+The White People — Frances Hodgson Burnett
+https://www.gutenberg.org/ebooks/459
+
+Twice-Told Tales — Nathaniel Hawthorne
+https://www.gutenberg.org/ebooks/508
+
+The Snow-image, and Other Twice-told Tales — Nathaniel Hawthorne
+https://www.gutenberg.org/ebooks/513
+
+Puck of Pook’s Hill — Rudyard Kipling
+https://www.gutenberg.org/ebooks/557
+
+Sylvie and Bruno — Lewis Carroll
+https://www.gutenberg.org/ebooks/620
+
+The Yellow Fairy Book — Andrew Lang
+https://www.gutenberg.org/ebooks/640
+
+The Violet Fairy Book — Andrew Lang
+https://www.gutenberg.org/ebooks/641
+
+The Haunted Man and the Ghost’s Bargain — Charles Dickens
+https://www.gutenberg.org/ebooks/644
+
+Phantasmagoria and Other Poems — Lewis Carroll
+https://www.gutenberg.org/ebooks/651
+
+The Chimes — Charles Dickens
+https://www.gutenberg.org/ebooks/653
+
+The Cricket on the Hearth — Charles Dickens
+https://www.gutenberg.org/ebooks/678
+
+Allan Quatermain — H. Rider Haggard
+https://www.gutenberg.org/ebooks/711
+
+Gulliver’s Travels — Jonathan Swift
+https://www.gutenberg.org/ebooks/829
+
+The Black Arrow — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/848
+
+A House of Pomegranates — Oscar Wilde
+https://www.gutenberg.org/ebooks/873
+
+The White Company — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/903
+
+To Be Read at Dusk — Charles Dickens
+https://www.gutenberg.org/ebooks/924
+
+The Fall of the House of Usher — Edgar Allan Poe
+https://www.gutenberg.org/ebooks/932
+
+The Merry Adventures of Robin Hood — Howard Pyle
+https://www.gutenberg.org/ebooks/964
+
+Tanglewood Tales — Nathaniel Hawthorne
+https://www.gutenberg.org/ebooks/976
+
+The Cask of Amontillado — Edgar Allan Poe
+https://www.gutenberg.org/ebooks/1063
+
+The Masque of the Red Death — Edgar Allan Poe
+https://www.gutenberg.org/ebooks/1064
+
+The Story of the Volsungs (Volsunga Saga) — Eiríkr Magnússon
+https://www.gutenberg.org/ebooks/1152
+
+Three Ghost Stories — Charles Dickens
+https://www.gutenberg.org/ebooks/1289
+
+Peter Pan in Kensington Gardens — J. M. Barrie
+https://www.gutenberg.org/ebooks/1332
+
+The Little White Bird — J. M. Barrie
+https://www.gutenberg.org/ebooks/1376
+
+Men of Iron — Howard Pyle
+https://www.gutenberg.org/ebooks/1557
+
+Aucassin and Nicolete — Andrew Lang
+https://www.gutenberg.org/ebooks/1578
+
+Lilith — George MacDonald
+https://www.gutenberg.org/ebooks/1640
+
+Plain Tales from the Hills — Rudyard Kipling
+https://www.gutenberg.org/ebooks/1858
+
+The Great Stone Face and Other Tales — Nathaniel Hawthorne
+https://www.gutenberg.org/ebooks/1916
+
+Tales of Troy — Andrew Lang
+https://www.gutenberg.org/ebooks/1973
+
+The Sketch-Book of Geoffrey Crayon — Washington Irving
+https://www.gutenberg.org/ebooks/2048
+
+Donal Grant — George MacDonald
+https://www.gutenberg.org/ebooks/2433
+
+The Man — Bram Stoker
+https://www.gutenberg.org/ebooks/2520
+
+Eric Brighteyes — H. Rider Haggard
+https://www.gutenberg.org/ebooks/2721
+
+Morning Star — H. Rider Haggard
+https://www.gutenberg.org/ebooks/2722
+
+The World’s Desire — H. Rider Haggard
+https://www.gutenberg.org/ebooks/2763
+
+The Phantom ’Rickshaw, and Other Ghost Stories — Rudyard Kipling
+https://www.gutenberg.org/ebooks/2806
+
+Undine — Friedrich Heinrich Karl La Motte-Fouqué
+https://www.gutenberg.org/ebooks/2825
+
+The Two Captains — Friedrich Heinrich Karl La Motte-Fouqué
+https://www.gutenberg.org/ebooks/2826
+
+Aslauga’s Knight — Friedrich Heinrich Karl La Motte-Fouqué
+https://www.gutenberg.org/ebooks/2827
+
+Sir Nigel — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/2845
+
+The Wood Beyond the World — William Morris
+https://www.gutenberg.org/ebooks/3055
+
+The Lady of the Shroud — Bram Stoker
+https://www.gutenberg.org/ebooks/3095
+
+She — H. Rider Haggard
+https://www.gutenberg.org/ebooks/3155
+
+Bulfinch’s Mythology — Thomas Bulfinch
+https://www.gutenberg.org/ebooks/3327
+
+The Blue Moon — Laurence Housman
+https://www.gutenberg.org/ebooks/3527
+
+The Jewel of Seven Stars — Bram Stoker
+https://www.gutenberg.org/ebooks/3781
+
+Dear Brutus — J. M. Barrie
+https://www.gutenberg.org/ebooks/4021
+
+The Garden of Survival — Algernon Blackwood
+https://www.gutenberg.org/ebooks/4046
+
+Don Rodriguez — Lord Dunsany
+https://www.gutenberg.org/ebooks/4282
+
+The Age of Chivalry — Thomas Bulfinch
+https://www.gutenberg.org/ebooks/4926
+
+Legends of Charlemagne — Thomas Bulfinch
+https://www.gutenberg.org/ebooks/4927
+
+The Extra Day — Algernon Blackwood
+https://www.gutenberg.org/ebooks/5894
+
+The Republic — Plato
+https://www.gutenberg.org/ebooks/1497
+
+Critias — Plato
+https://www.gutenberg.org/ebooks/1571
+
+Lysis — Plato
+https://www.gutenberg.org/ebooks/1579
+
+Charmides — Plato
+https://www.gutenberg.org/ebooks/1580
+
+Protagoras — Plato
+https://www.gutenberg.org/ebooks/1591
+
+Apology — Plato
+https://www.gutenberg.org/ebooks/1656
+
+Crito — Plato
+https://www.gutenberg.org/ebooks/1657
+
+Phaedo — Plato
+https://www.gutenberg.org/ebooks/1658
+
+Symposium — Plato
+https://www.gutenberg.org/ebooks/1600
+
+Tao Te Ching — Laozi
+https://www.gutenberg.org/ebooks/216
+
+Proposed Roads to Freedom — Bertrand Russell
+https://www.gutenberg.org/ebooks/690
+
+The Analysis of Mind — Bertrand Russell
+https://www.gutenberg.org/ebooks/2529
+
+The Problems of Philosophy — Bertrand Russell
+https://www.gutenberg.org/ebooks/5827
+
+The Golden Sayings of Epictetus — Epictetus
+https://www.gutenberg.org/ebooks/871
+
+The Enchiridion — Epictetus
+https://www.gutenberg.org/ebooks/45109
+
+Ethics — Baruch Spinoza
+https://www.gutenberg.org/ebooks/3800
+
+The Prince — Niccolò Machiavelli
+https://www.gutenberg.org/ebooks/1232
+
+Discourses on Livy — Niccolò Machiavelli
+https://www.gutenberg.org/ebooks/10827
+
+Poetics — Aristotle
+https://www.gutenberg.org/ebooks/1974
+
+Politics — Aristotle
+https://www.gutenberg.org/ebooks/6762
+
+Nicomachean Ethics — Aristotle
+https://www.gutenberg.org/ebooks/8438
+
+Thus Spoke Zarathustra — Friedrich Wilhelm Nietzsche
+https://www.gutenberg.org/ebooks/1998
+
+Beyond Good and Evil — Friedrich Wilhelm Nietzsche
+https://www.gutenberg.org/ebooks/4363
+
+Letters on England — Voltaire
+https://www.gutenberg.org/ebooks/2445
+
+Leviathan — Thomas Hobbes
+https://www.gutenberg.org/ebooks/3207
+
+The Wealth of Nations — Adam Smith
+https://www.gutenberg.org/ebooks/3300
+
+The Analects of Confucius — Confucius
+https://www.gutenberg.org/ebooks/3330
+
+The Critique of Pure Reason — Immanuel Kant
+https://www.gutenberg.org/ebooks/4280
+
+Fundamental Principles of the Metaphysic of Morals — Immanuel Kant
+https://www.gutenberg.org/ebooks/5682
+
+An Enquiry Concerning the Principles of Morals — David Hume
+https://www.gutenberg.org/ebooks/4320
+
+A Treatise of Human Nature — David Hume
+https://www.gutenberg.org/ebooks/4705
+
+An Enquiry Concerning Human Understanding — David Hume
+https://www.gutenberg.org/ebooks/9662
+
+Utilitarianism — John Stuart Mill
+https://www.gutenberg.org/ebooks/11224
+
+Second Treatise of Government — John Locke
+https://www.gutenberg.org/ebooks/7370
+
+An Essay Concerning Human Understanding, Vol. I — John Locke
+https://www.gutenberg.org/ebooks/10615
+
+On Liberty — John Stuart Mill
+https://www.gutenberg.org/ebooks/34901
+
+The Art of War — Sun Tzu
+https://www.gutenberg.org/ebooks/132
+
+The Elements of Style — William Strunk
+https://www.gutenberg.org/ebooks/37134
+
+Autobiography — John Stuart Mill
+https://www.gutenberg.org/ebooks/10378
+
+Thoughts on Art and Life — Leonardo da Vinci
+https://www.gutenberg.org/ebooks/29904
+
+The Federalist Papers — Alexander Hamilton
+https://www.gutenberg.org/ebooks/1404
+
+The Essays or Counsels, Civil and Moral — Francis Bacon
+https://www.gutenberg.org/ebooks/575
+
+The Varieties of Religious Experience — William James
+https://www.gutenberg.org/ebooks/621
+
+Men of Invention and Industry — Samuel Smiles
+https://www.gutenberg.org/ebooks/725
+
+Democracy and Education — John Dewey
+https://www.gutenberg.org/ebooks/852
+
+Euthydemus — Plato
+https://www.gutenberg.org/ebooks/1598
+
+Cratylus — Plato
+https://www.gutenberg.org/ebooks/1616
+
+Phaedrus — Plato
+https://www.gutenberg.org/ebooks/1636
+
+Euthyphro — Plato
+https://www.gutenberg.org/ebooks/1642
+
+Days with Sir Roger De Coverley — Joseph Addison
+https://www.gutenberg.org/ebooks/3318
+
+Pragmatism — William James
+https://www.gutenberg.org/ebooks/5116
+
+The Critique of Practical Reason — Immanuel Kant
+https://www.gutenberg.org/ebooks/5683
+
+The Metaphysical Elements of Ethics — Immanuel Kant
+https://www.gutenberg.org/ebooks/5684
+
+The Philosophy of Style — Herbert Spencer
+https://www.gutenberg.org/ebooks/5849
+
+Aristotle on the Art of Poetry — Aristotle
+https://www.gutenberg.org/ebooks/6763
+
+Mankind in the Making — H. G. Wells
+https://www.gutenberg.org/ebooks/7058
+
+Excursions — Henry David Thoreau
+https://www.gutenberg.org/ebooks/9846
+
+The Essays of Arthur Schopenhauer — Arthur Schopenhauer
+https://www.gutenberg.org/ebooks/10714
+
+The Way of Peace — James Allen
+https://www.gutenberg.org/ebooks/10740
+
+Essays on Some Unsettled Questions of Political Economy — John Stuart Mill
+https://www.gutenberg.org/ebooks/12004
+
+Essays on Education and Kindred Subjects — Herbert Spencer
+https://www.gutenberg.org/ebooks/16510
+
+Moral Principles in Education — John Dewey
+https://www.gutenberg.org/ebooks/25172
+
+Mysticism and Logic and Other Essays — Bertrand Russell
+https://www.gutenberg.org/ebooks/25447
+
+James Watt — Andrew Carnegie
+https://www.gutenberg.org/ebooks/26131
+
+The Will to Believe and Other Essays — William James
+https://www.gutenberg.org/ebooks/26659
+
+The Crown of Wild Olive and Other Works — John Ruskin
+https://www.gutenberg.org/ebooks/26716
+
+The Higher Powers of Mind and Spirit — Ralph Waldo Trine
+https://www.gutenberg.org/ebooks/28163
+
+The Child and the Curriculum — John Dewey
+https://www.gutenberg.org/ebooks/29259
+
+Nature — Ralph Waldo Emerson
+https://www.gutenberg.org/ebooks/29433
+
+The Salvaging of Civilization — H. G. Wells
+https://www.gutenberg.org/ebooks/33889
+
+Unto This Last, and Other Essays on Political Economy — John Ruskin
+https://www.gutenberg.org/ebooks/36541
+
+Our Knowledge of the External World — Bertrand Russell
+https://www.gutenberg.org/ebooks/37090
+
+Reconstruction in Philosophy — John Dewey
+https://www.gutenberg.org/ebooks/40089
+
+Studies in Logical Theory — John Dewey
+https://www.gutenberg.org/ebooks/40665
+
+Psychology and Social Practice — John Dewey
+https://www.gutenberg.org/ebooks/40744
+
+Franklin’s Way to Wealth — Benjamin Franklin
+https://www.gutenberg.org/ebooks/43855
+
+The Discovery of the Future — H. G. Wells
+https://www.gutenberg.org/ebooks/44867
+
+The Data of Ethics — Herbert Spencer
+https://www.gutenberg.org/ebooks/46129
+
+First Principles — Herbert Spencer
+https://www.gutenberg.org/ebooks/55046
+
+Psychology — William James
+https://www.gutenberg.org/ebooks/55262
+
+The Service — Henry David Thoreau
+https://www.gutenberg.org/ebooks/60951
+
+The Story of a Great Schoolmaster — H. G. Wells
+https://www.gutenberg.org/ebooks/64410
+
+What Is Art? — Leo Tolstoy
+https://www.gutenberg.org/ebooks/64908
+
+Icarus — Bertrand Russell
+https://www.gutenberg.org/ebooks/66225
+
+Society and Solitude — Ralph Waldo Emerson
+https://www.gutenberg.org/ebooks/69258
+
+Six Metaphysical Meditations — René Descartes
+https://www.gutenberg.org/ebooks/70091
+
+Education and the Good Life — Bertrand Russell
+https://www.gutenberg.org/ebooks/70302
+
+Letters and Social Aims — Ralph Waldo Emerson
+https://www.gutenberg.org/ebooks/71393
+
+Compensation — Ralph Waldo Emerson
+https://www.gutenberg.org/ebooks/73035
+
+The Importance of Being Earnest — Oscar Wilde
+https://www.gutenberg.org/ebooks/844
+
+A Princess of Mars — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/62
+
+The Warlord of Mars — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/68
+
+Thuvia, Maid of Mars — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/72
+
+At the Earth’s Core — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/123
+
+The Poison Belt — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/126
+
+The Door in the Wall, and Other Stories — H. G. Wells
+https://www.gutenberg.org/ebooks/456
+
+The Land That Time Forgot — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/551
+
+The People That Time Forgot — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/552
+
+Out of Time’s Abyss — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/553
+
+The War in the Air — H. G. Wells
+https://www.gutenberg.org/ebooks/780
+
+The World Set Free — H. G. Wells
+https://www.gutenberg.org/ebooks/1059
+
+The Chessmen of Mars — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/1153
+
+The Iron Heel — Jack London
+https://www.gutenberg.org/ebooks/1164
+
+A Voyage to Arcturus — David Lindsay
+https://www.gutenberg.org/ebooks/1329
+
+Off on a Comet! a Journey Through Planetary Space — Jules Verne
+https://www.gutenberg.org/ebooks/1353
+
+Five Weeks in a Balloon — Jules Verne
+https://www.gutenberg.org/ebooks/3526
+
+Robur the Conqueror — Jules Verne
+https://www.gutenberg.org/ebooks/3808
+
+The Master of the World — Jules Verne
+https://www.gutenberg.org/ebooks/3809
+
+The Food of the Gods and How It Came to Earth — H. G. Wells
+https://www.gutenberg.org/ebooks/11696
+
+The Scarlet Plague — Jack London
+https://www.gutenberg.org/ebooks/21970
+
+Pygmalion’s Spectacles — Stanley G. Weinbaum
+https://www.gutenberg.org/ebooks/22893
+
+A Martian Odyssey — Stanley G. Weinbaum
+https://www.gutenberg.org/ebooks/23731
+
+Looking Backward, 2000 to 1887 — Edward Bellamy
+https://www.gutenberg.org/ebooks/624
+
+The Moon Pool — Abraham Merritt
+https://www.gutenberg.org/ebooks/765
+
+The Monster Men — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/96
+
+The Night Land — William Hope Hodgson
+https://www.gutenberg.org/ebooks/10662
+
+The Lost Continent — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/149
+
+Pellucidar — Edgar Rice Burroughs
+https://www.gutenberg.org/ebooks/605
+
+When the Sleeper Wakes — H. G. Wells
+https://www.gutenberg.org/ebooks/775
+
+The Metal Monster — Abraham Merritt
+https://www.gutenberg.org/ebooks/3479
+
+In the Days of the Comet — H. G. Wells
+https://www.gutenberg.org/ebooks/3797
+
+The Blind Spot — Austin Hall
+https://www.gutenberg.org/ebooks/4920
+
+The Emancipatrix — Homer Eon Flint
+https://www.gutenberg.org/ebooks/5699
+
+The Devolutionist and the Emancipatrix — Homer Eon Flint
+https://www.gutenberg.org/ebooks/5965
+
+A Modern Utopia — H. G. Wells
+https://www.gutenberg.org/ebooks/6424
+
+The Lord of the Sea — M. P. Shiel
+https://www.gutenberg.org/ebooks/6993
+
+Dr. Heidenhoff’s Process — Edward Bellamy
+https://www.gutenberg.org/ebooks/7052
+
+Equality — Edward Bellamy
+https://www.gutenberg.org/ebooks/7303
+
+Darkness and Dawn — George Allan England
+https://www.gutenberg.org/ebooks/7463
+
+The Moon Metal — Garrett Putman Serviss
+https://www.gutenberg.org/ebooks/8199
+
+The Sign at Six — Stewart Edward White
+https://www.gutenberg.org/ebooks/8398
+
+A Columbus of Space — Garrett Putman Serviss
+https://www.gutenberg.org/ebooks/8673
+
+The Second Deluge — Garrett Putman Serviss
+https://www.gutenberg.org/ebooks/9194
+
+The House on the Borderland — William Hope Hodgson
+https://www.gutenberg.org/ebooks/10002
+
+The Mystery — Stewart Edward White
+https://www.gutenberg.org/ebooks/10008
+
+The Ghost Pirates — William Hope Hodgson
+https://www.gutenberg.org/ebooks/10966
+
+The Purple Cloud — M. P. Shiel
+https://www.gutenberg.org/ebooks/11229
+
+Facing the Flag — Jules Verne
+https://www.gutenberg.org/ebooks/11556
+
+The Country of the Blind, and Other Stories — H. G. Wells
+https://www.gutenberg.org/ebooks/11870
+
+The Flying Legion — George Allan England
+https://www.gutenberg.org/ebooks/12265
+
+The Stolen Bacillus and Other Incidents — H. G. Wells
+https://www.gutenberg.org/ebooks/12750
+
+The Air Trust — George Allan England
+https://www.gutenberg.org/ebooks/12826
+
+The Last Man — Mary Wollstonecraft Shelley
+https://www.gutenberg.org/ebooks/18247
+
+Brigands of the Moon — Ray Cummings
+https://www.gutenberg.org/ebooks/19066
+
+Edison’s Conquest of Mars — Garrett Putman Serviss
+https://www.gutenberg.org/ebooks/19141
+
+The White Invaders — Ray Cummings
+https://www.gutenberg.org/ebooks/20551
+
+Wandl the Invader — Ray Cummings
+https://www.gutenberg.org/ebooks/20859
+
+The Girl in the Golden Atom — Ray Cummings
+https://www.gutenberg.org/ebooks/21094
+
+Tarrano the Conqueror — Ray Cummings
+https://www.gutenberg.org/ebooks/21638
+
+Valley of Dreams — Stanley G. Weinbaum
+https://www.gutenberg.org/ebooks/22301
+
+Danger! and Other Stories — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/22357
+
+Beyond the Vanishing Point — Ray Cummings
+https://www.gutenberg.org/ebooks/22527
+
+Suite Mentale — Randall Garrett
+https://www.gutenberg.org/ebooks/22763
+
+The Worlds of If — Stanley G. Weinbaum
+https://www.gutenberg.org/ebooks/22890
+
+The Point of View — Stanley G. Weinbaum
+https://www.gutenberg.org/ebooks/22895
+
+The Ideal — Stanley G. Weinbaum
+https://www.gutenberg.org/ebooks/22897
+
+Unwise Child — Randall Garrett
+https://www.gutenberg.org/ebooks/23335
+
+...Or Your Money Back — Randall Garrett
+https://www.gutenberg.org/ebooks/23534
+
+Viewpoint — Randall Garrett
+https://www.gutenberg.org/ebooks/23563
+
+...After a Few Words.. — Randall Garrett
+https://www.gutenberg.org/ebooks/23960
+
+But, I Don’t Think — Randall Garrett
+https://www.gutenberg.org/ebooks/24005
+
+The Measure of a Man — Randall Garrett
+https://www.gutenberg.org/ebooks/24135
+
+The Highest Treason — Randall Garrett
+https://www.gutenberg.org/ebooks/24302
+
+Anything You Can Do .. — Randall Garrett
+https://www.gutenberg.org/ebooks/24436
+
+The World Peril of 1910 — George Chetwynd Griffith
+https://www.gutenberg.org/ebooks/24764
+
+Heist Job on Thizar — Randall Garrett
+https://www.gutenberg.org/ebooks/25028
+
+The Penal Cluster — Randall Garrett
+https://www.gutenberg.org/ebooks/25061
+
+Cum Grano Salis — Randall Garrett
+https://www.gutenberg.org/ebooks/25234
+
+The Man Who Hated Mars — Randall Garrett
+https://www.gutenberg.org/ebooks/25644
+
+The Fire People — Ray Cummings
+https://www.gutenberg.org/ebooks/25780
+
+Tales of Space and Time — H. G. Wells
+https://www.gutenberg.org/ebooks/27365
+
+The World Beyond — Ray Cummings
+https://www.gutenberg.org/ebooks/29059
+
+A World by the Tale — Randall Garrett
+https://www.gutenberg.org/ebooks/30816
+
+The Angel of the Revolution — George Chetwynd Griffith
+https://www.gutenberg.org/ebooks/31324
+
+Time Fuze — Randall Garrett
+https://www.gutenberg.org/ebooks/32347
+
+The World Masters — George Chetwynd Griffith
+https://www.gutenberg.org/ebooks/38028
+
+The Plattner Story, and Others — H. G. Wells
+https://www.gutenberg.org/ebooks/42989
+
+An Earthman on Venus — Ralph Milne Farley
+https://www.gutenberg.org/ebooks/52167
+
+Olga Romanoff — George Chetwynd Griffith
+https://www.gutenberg.org/ebooks/54096
+
+Camperdown — Mary Griffith
+https://www.gutenberg.org/ebooks/54708
+
+Experiments with Alternate Currents of High Potential and High Frequency — Nikola Tesla
+https://www.gutenberg.org/ebooks/13476
+
+On the Economy of Machinery and Manufactures — Charles Babbage
+https://www.gutenberg.org/ebooks/4238
+
+The Calculating Engine — Charles Babbage
+https://www.gutenberg.org/ebooks/71292
+
+The Early History of the Airplane — Orville & Wilbur Wright
+https://www.gutenberg.org/ebooks/25420
+
+The Telephone — Alexander Graham Bell
+https://www.gutenberg.org/ebooks/55787
+
+The Notebooks of Leonardo da Vinci — Leonardo da Vinci
+https://www.gutenberg.org/ebooks/5000
+
+Passages from the Life of a Philosopher — Charles Babbage
+https://www.gutenberg.org/ebooks/57532
+
+The Story of Electricity — John Munro
+https://www.gutenberg.org/ebooks/4710
+
+The Inventions, Researches and Writings of Nikola Tesla — Thomas Commerford Martin
+https://www.gutenberg.org/ebooks/39272
+
+Edison: His Life and Inventions — F. L. Dyer & T. C. Martin
+https://www.gutenberg.org/ebooks/820
+
+The Life of Isambard Kingdom Brunel, Civil Engineer — Isambard Brunel
+https://www.gutenberg.org/ebooks/41210
+
+Lives of the Engineers — Samuel Smiles
+https://www.gutenberg.org/ebooks/27710
+
+The Life of Thomas Telford — Samuel Smiles
+https://www.gutenberg.org/ebooks/939
+
+A Catechism of the Steam Engine — John Bourne
+https://www.gutenberg.org/ebooks/10998
+
+Stories of Inventors — Russell Doubleday
+https://www.gutenberg.org/ebooks/11368
+
+Twentieth Century Inventions — George Sutherland
+https://www.gutenberg.org/ebooks/31243
+
+Inventions in the Century — William H. Doolittle
+https://www.gutenberg.org/ebooks/36776
+
+The Story of Great Inventions — Elmer Ellsworth Burns
+https://www.gutenberg.org/ebooks/37609
+
+Stories of Useful Inventions — S. E. Forman
+https://www.gutenberg.org/ebooks/41219
+
+Historic Inventions — Rupert Sargent Holland
+https://www.gutenberg.org/ebooks/42517
+
+Inventors & Inventions — Henry Robinson
+https://www.gutenberg.org/ebooks/46472
+
+Reflections on the Decline of Science in England — Charles Babbage
+https://www.gutenberg.org/ebooks/1216
+
+Boys’ Second Book of Inventions — Ray Stannard Baker
+https://www.gutenberg.org/ebooks/44188
+
+Puffing Billy and the Prize Rocket — Helen C. Knight
+https://www.gutenberg.org/ebooks/39926
+
+Opportunities in Engineering — Charles M. Horton
+https://www.gutenberg.org/ebooks/24681
+
+Relativity: The Special and General Theory — Albert Einstein
+https://www.gutenberg.org/ebooks/30155
+
+Opticks — Isaac Newton
+https://www.gutenberg.org/ebooks/33504
+
+Radio-Active Substances — Marie Curie
+https://www.gutenberg.org/ebooks/60564
+
+The Chemical History of a Candle — Michael Faraday
+https://www.gutenberg.org/ebooks/14474
+
+Experimental Researches in Electricity, Vol. I — Michael Faraday
+https://www.gutenberg.org/ebooks/14986
+
+On the Origin of Species — Charles Darwin
+https://www.gutenberg.org/ebooks/1228
+
+Sidelights on Relativity — Albert Einstein
+https://www.gutenberg.org/ebooks/7333
+
+Five of Maxwell’s Papers — James Clerk Maxwell
+https://www.gutenberg.org/ebooks/4908
+
+The Discovery of Radium — Marie Curie
+https://www.gutenberg.org/ebooks/61622
+
+Charles Darwin: Autobiography and Selected Letters — Charles Darwin · edited by Francis Darwin
+https://www.gutenberg.org/ebooks/38629
+
+The Sidereal Messenger of Galileo Galilei — Galileo Galilei
+https://www.gutenberg.org/ebooks/46036
+
+The Molecular Tactics of a Crystal — William Thomson Kelvin
+https://www.gutenberg.org/ebooks/54976
+
+Pierre Curie — Marie Curie
+https://www.gutenberg.org/ebooks/69617
+
+On the Various Forces of Matter — Michael Faraday
+https://www.gutenberg.org/ebooks/52293
+
+The Concept of Nature — Alfred North Whitehead
+https://www.gutenberg.org/ebooks/18835
+
+Science and the Modern World — Alfred North Whitehead
+https://www.gutenberg.org/ebooks/68611
+
+The Pageant of Summer — Richard Jefferies
+https://www.gutenberg.org/ebooks/414
+
+Walking — Henry David Thoreau
+https://www.gutenberg.org/ebooks/1022
+
+The Expression of the Emotions in Man and Animals — Charles Darwin
+https://www.gutenberg.org/ebooks/1227
+
+Bird Neighbors — Neltje Blanchan
+https://www.gutenberg.org/ebooks/1889
+
+Great Astronomers — Robert S. Ball
+https://www.gutenberg.org/ebooks/2298
+
+The Story of My Heart — Richard Jefferies
+https://www.gutenberg.org/ebooks/2317
+
+The Movements and Habits of Climbing Plants — Charles Darwin
+https://www.gutenberg.org/ebooks/2485
+
+Coral Reefs — Charles Darwin
+https://www.gutenberg.org/ebooks/2690
+
+The Mason-Bees — Jean-Henri Fabre
+https://www.gutenberg.org/ebooks/2884
+
+Time and Life — Thomas Henry Huxley
+https://www.gutenberg.org/ebooks/2928
+
+Wild Animals I Have Known — Ernest Thompson Seton
+https://www.gutenberg.org/ebooks/3031
+
+How Spring Came in New England — Charles Dudley Warner
+https://www.gutenberg.org/ebooks/3131
+
+In the Wilderness — Charles Dudley Warner
+https://www.gutenberg.org/ebooks/3132
+
+My Summer in a Garden — Charles Dudley Warner
+https://www.gutenberg.org/ebooks/3135
+
+Birds and Bees, Sharp Eyes, and Other Papers — John Burroughs
+https://www.gutenberg.org/ebooks/3163
+
+Bramble-Bees and Others — Jean-Henri Fabre
+https://www.gutenberg.org/ebooks/3421
+
+The Wonders of Instinct — Jean-Henri Fabre
+https://www.gutenberg.org/ebooks/3754
+
+Side-Lights on Astronomy — Simon Newcomb
+https://www.gutenberg.org/ebooks/4065
+
+Wake-Robin — John Burroughs
+https://www.gutenberg.org/ebooks/4203
+
+Winter Sunshine — John Burroughs
+https://www.gutenberg.org/ebooks/4279
+
+Birds and Poets — John Burroughs
+https://www.gutenberg.org/ebooks/5177
+
+Time and Change — John Burroughs
+https://www.gutenberg.org/ebooks/5706
+
+The Fairy-Land of Science — Arabella B. Buckley
+https://www.gutenberg.org/ebooks/5726
+
+The Life of the Fields — Richard Jefferies
+https://www.gutenberg.org/ebooks/6164
+
+The Open Air — Richard Jefferies
+https://www.gutenberg.org/ebooks/6981
+
+Field and Hedgerow — Richard Jefferies
+https://www.gutenberg.org/ebooks/7030
+
+My Boyhood — John Burroughs
+https://www.gutenberg.org/ebooks/7280
+
+Travels in Alaska — John Muir
+https://www.gutenberg.org/ebooks/7345
+
+Birds in Town & Village — W. H. Hudson
+https://www.gutenberg.org/ebooks/7353
+
+A Shepherd’s Life — W. H. Hudson
+https://www.gutenberg.org/ebooks/7415
+
+The Naturalist in La Plata — W. H. Hudson
+https://www.gutenberg.org/ebooks/7446
+
+A Traveller in Little Things — W. H. Hudson
+https://www.gutenberg.org/ebooks/7982
+
+Town Geology — Charles Kingsley
+https://www.gutenberg.org/ebooks/10251
+
+Scientific Essays and Lectures — Charles Kingsley
+https://www.gutenberg.org/ebooks/10427
+
+Citizen Bird — Mabel Osgood Wright
+https://www.gutenberg.org/ebooks/11896
+
+Lobo, Rag and Vixen — Ernest Thompson Seton
+https://www.gutenberg.org/ebooks/14226
+
+Children of the Wild — Charles G. D. Roberts
+https://www.gutenberg.org/ebooks/16077
+
+Science in Arcady — Grant Allen
+https://www.gutenberg.org/ebooks/16325
+
+Falling in Love — Grant Allen
+https://www.gutenberg.org/ebooks/16807
+
+The Garden, You, and I — Mabel Osgood Wright
+https://www.gutenberg.org/ebooks/17514
+
+Social Life in the Insect World — Jean-Henri Fabre
+https://www.gutenberg.org/ebooks/18350
+
+Nature Near London — Richard Jefferies
+https://www.gutenberg.org/ebooks/18629
+
+The Insect Folk — Margaret Warner Morley
+https://www.gutenberg.org/ebooks/18790
+
+Half-Hours with the Stars — Richard A. Proctor
+https://www.gutenberg.org/ebooks/23300
+
+The Nine Lives of a Cat — Charles H. Bennett
+https://www.gutenberg.org/ebooks/23318
+
+Woodland Tales — Ernest Thompson Seton
+https://www.gutenberg.org/ebooks/23667
+
+Astronomy for Amateurs — Camille Flammarion
+https://www.gutenberg.org/ebooks/25267
+
+In Nesting Time — Olive Thorne Miller
+https://www.gutenberg.org/ebooks/25292
+
+Freedom in Science and Teaching — Ernst Haeckel
+https://www.gutenberg.org/ebooks/25711
+
+The Watchers of the Trails — Charles G. D. Roberts
+https://www.gutenberg.org/ebooks/25718
+
+Edge of the Jungle — William Beebe
+https://www.gutenberg.org/ebooks/25888
+
+The Log of the Sun — William Beebe
+https://www.gutenberg.org/ebooks/26516
+
+Myths and Marvels of Astronomy — Richard A. Proctor
+https://www.gutenberg.org/ebooks/26556
+
+Little Brothers of the Air — Olive Thorne Miller
+https://www.gutenberg.org/ebooks/27277
+
+The Story of the Heavens — Robert S. Ball
+https://www.gutenberg.org/ebooks/27378
+
+A Bird-Lover in the West — Olive Thorne Miller
+https://www.gutenberg.org/ebooks/27902
+
+The Beauties of Nature, and the Wonders of the World We Live In — John Lubbock
+https://www.gutenberg.org/ebooks/28274
+
+Kings in Exile — Charles G. D. Roberts
+https://www.gutenberg.org/ebooks/28530
+
+Pioneers of Science — Oliver Lodge
+https://www.gutenberg.org/ebooks/28613
+
+A Mountain Boyhood — Joe Mills
+https://www.gutenberg.org/ebooks/29681
+
+The House in the Water — Charles G. D. Roberts
+https://www.gutenberg.org/ebooks/29839
+
+Upon the Tree-Tops — Olive Thorne Miller
+https://www.gutenberg.org/ebooks/31269
+
+The Hills and the Vale — Richard Jefferies
+https://www.gutenberg.org/ebooks/31710
+
+My First Summer in the Sierra — John Muir
+https://www.gutenberg.org/ebooks/32540
+
+The Haunters of the Silences — Charles G. D. Roberts
+https://www.gutenberg.org/ebooks/32545
+
+Sigurd Our Golden Collie, and Other Comrades of the Road — Katharine Lee Bates
+https://www.gutenberg.org/ebooks/33134
+
+The Holy Earth — L. H. Bailey
+https://www.gutenberg.org/ebooks/33178
+
+The Secret Trails — Charles G. D. Roberts
+https://www.gutenberg.org/ebooks/34454
+
+A Text-Book of Astronomy — George C. Comstock
+https://www.gutenberg.org/ebooks/34834
+
+The Ledge on Bald Face — Charles G. D. Roberts
+https://www.gutenberg.org/ebooks/35513
+
+Essays — David Hume
+https://www.gutenberg.org/ebooks/36120
+
+Astronomical Myths — J. F. Blake
+https://www.gutenberg.org/ebooks/36495
+
+Through Magic Glasses and Other Lectures a Sequel to the Fairyland of Science — Arabella B. Buckley
+https://www.gutenberg.org/ebooks/37589
+
+Jungle Peace — William Beebe
+https://www.gutenberg.org/ebooks/37614
+
+Birds and Man — W. H. Hudson
+https://www.gutenberg.org/ebooks/37787
+
+Birds Every Child Should Know — Neltje Blanchan
+https://www.gutenberg.org/ebooks/38233
+
+Old-Time Gardens, Newly Set Forth — Alice Morse Earle
+https://www.gutenberg.org/ebooks/39049
+
+A Garden with House Attached — Sarah Warner Brooks
+https://www.gutenberg.org/ebooks/40183
+
+Birds in London — W. H. Hudson
+https://www.gutenberg.org/ebooks/40334
+
+Hamlet — William Shakespeare
+https://www.gutenberg.org/ebooks/1524
+
+Romeo and Juliet — William Shakespeare
+https://www.gutenberg.org/ebooks/1513
+
+Macbeth — William Shakespeare
+https://www.gutenberg.org/ebooks/1533
+
+The Tempest — William Shakespeare
+https://www.gutenberg.org/ebooks/1540
+
+A Midsummer Night’s Dream — William Shakespeare
+https://www.gutenberg.org/ebooks/1514
+
+Julius Caesar — William Shakespeare
+https://www.gutenberg.org/ebooks/1522
+
+Othello — William Shakespeare
+https://www.gutenberg.org/ebooks/1531
+
+King Lear — William Shakespeare
+https://www.gutenberg.org/ebooks/1532
+
+The Merchant of Venice — William Shakespeare
+https://www.gutenberg.org/ebooks/1515
+
+Twelfth Night — William Shakespeare
+https://www.gutenberg.org/ebooks/1526
+
+As You Like It — William Shakespeare
+https://www.gutenberg.org/ebooks/1523
+
+Much Ado About Nothing — William Shakespeare
+https://www.gutenberg.org/ebooks/1519
+
+Shakespeare’s Sonnets — William Shakespeare
+https://www.gutenberg.org/ebooks/1041
+
+Antony and Cleopatra — William Shakespeare
+https://www.gutenberg.org/ebooks/1534
+
+The Comedy of Errors — William Shakespeare
+https://www.gutenberg.org/ebooks/1504
+
+Love’s Labour’s Lost — William Shakespeare
+https://www.gutenberg.org/ebooks/1510
+
+The Taming of the Shrew — William Shakespeare
+https://www.gutenberg.org/ebooks/1508
+
+The Winter’s Tale — William Shakespeare
+https://www.gutenberg.org/ebooks/1539
+
+King Richard II — William Shakespeare
+https://www.gutenberg.org/ebooks/1512
+
+King Richard III — William Shakespeare
+https://www.gutenberg.org/ebooks/1503
+
+Henry VI, Part 1 — William Shakespeare
+https://www.gutenberg.org/ebooks/1500
+
+Henry VI, Part 2 — William Shakespeare
+https://www.gutenberg.org/ebooks/1501
+
+Henry VI, Part 3 — William Shakespeare
+https://www.gutenberg.org/ebooks/1502
+
+Henry IV, Part 1 — William Shakespeare
+https://www.gutenberg.org/ebooks/1516
+
+Henry IV, Part 2 — William Shakespeare
+https://www.gutenberg.org/ebooks/1518
+
+King Henry V — William Shakespeare
+https://www.gutenberg.org/ebooks/1521
+
+King John — William Shakespeare
+https://www.gutenberg.org/ebooks/1511
+
+King Henry VIII — William Shakespeare
+https://www.gutenberg.org/ebooks/1541
+
+The Merry Wives of Windsor — William Shakespeare
+https://www.gutenberg.org/ebooks/1517
+
+Cymbeline — William Shakespeare
+https://www.gutenberg.org/ebooks/1538
+
+The Two Noble Kinsmen — William Shakespeare & John Fletcher
+https://www.gutenberg.org/ebooks/1506
+
+Titus Andronicus — William Shakespeare
+https://www.gutenberg.org/ebooks/1507
+
+The Two Gentlemen of Verona — William Shakespeare
+https://www.gutenberg.org/ebooks/1509
+
+Troilus and Cressida — William Shakespeare
+https://www.gutenberg.org/ebooks/1528
+
+All’s Well That Ends Well — William Shakespeare
+https://www.gutenberg.org/ebooks/1529
+
+Measure for Measure — William Shakespeare
+https://www.gutenberg.org/ebooks/1530
+
+Coriolanus — William Shakespeare
+https://www.gutenberg.org/ebooks/1535
+
+Timon of Athens — William Shakespeare
+https://www.gutenberg.org/ebooks/1536
+
+Pericles, Prince of Tyre — William Shakespeare
+https://www.gutenberg.org/ebooks/1537
+
+Jane Eyre — Charlotte Brontë
+https://www.gutenberg.org/ebooks/1260
+
+A Tale of Two Cities — Charles Dickens
+https://www.gutenberg.org/ebooks/98
+
+War and Peace — Leo Tolstoy
+https://www.gutenberg.org/ebooks/2600
+
+Crime and Punishment — Fyodor Dostoyevsky
+https://www.gutenberg.org/ebooks/2554
+
+The Brothers Karamazov — Fyodor Dostoyevsky
+https://www.gutenberg.org/ebooks/28054
+
+Anna Karenina — Leo Tolstoy
+https://www.gutenberg.org/ebooks/1399
+
+Moby Dick — Herman Melville
+https://www.gutenberg.org/ebooks/2701
+
+The Odyssey — Homer
+https://www.gutenberg.org/ebooks/1727
+
+The Iliad — Homer
+https://www.gutenberg.org/ebooks/6130
+
+Beowulf — Anonymous · translated by J. Lesslie Hall
+https://www.gutenberg.org/ebooks/16328
+
+David Copperfield — Charles Dickens
+https://www.gutenberg.org/ebooks/766
+
+Wuthering Heights — Emily Brontë
+https://www.gutenberg.org/ebooks/768
+
+Dubliners — James Joyce
+https://www.gutenberg.org/ebooks/2814
+
+Oliver Twist — Charles Dickens
+https://www.gutenberg.org/ebooks/730
+
+An Occurrence at Owl Creek Bridge — Ambrose Bierce
+https://www.gutenberg.org/ebooks/375
+
+The Awakening, and Selected Short Stories — Kate Chopin
+https://www.gutenberg.org/ebooks/160
+
+Dracula — Bram Stoker
+https://www.gutenberg.org/ebooks/345
+
+Adventures of Huckleberry Finn — Mark Twain
+https://www.gutenberg.org/ebooks/76
+
+Les Misérables — Victor Hugo
+https://www.gutenberg.org/ebooks/135
+
+Don Quixote — Miguel de Cervantes Saavedra
+https://www.gutenberg.org/ebooks/996
+
+Anne of Avonlea — L. M. Montgomery
+https://www.gutenberg.org/ebooks/47
+
+Anne of the Island — L. M. Montgomery
+https://www.gutenberg.org/ebooks/51
+
+Persuasion — Jane Austen
+https://www.gutenberg.org/ebooks/105
+
+A Tramp Abroad — Mark Twain
+https://www.gutenberg.org/ebooks/119
+
+Northanger Abbey — Jane Austen
+https://www.gutenberg.org/ebooks/121
+
+Mansfield Park — Jane Austen
+https://www.gutenberg.org/ebooks/141
+
+The $30,000 Bequest, and Other Stories — Mark Twain
+https://www.gutenberg.org/ebooks/142
+
+Flower Fables — Louisa May Alcott
+https://www.gutenberg.org/ebooks/163
+
+The House of Mirth — Edith Wharton
+https://www.gutenberg.org/ebooks/284
+
+Paul Prescott’s Charge — Horatio Alger
+https://www.gutenberg.org/ebooks/293
+
+The Cash Boy — Horatio Alger
+https://www.gutenberg.org/ebooks/296
+
+Three Men in a Boat (to Say Nothing of the Dog) — Jerome K. Jerome
+https://www.gutenberg.org/ebooks/308
+
+Bunner Sisters — Edith Wharton
+https://www.gutenberg.org/ebooks/311
+
+Island Nights’ Entertainments — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/329
+
+Fables — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/343
+
+Beyond the City — Arthur Conan Doyle
+https://www.gutenberg.org/ebooks/356
+
+Prince Otto, a Romance — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/372
+
+Weir of Hermiston — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/380
+
+The Lost Prince — Frances Hodgson Burnett
+https://www.gutenberg.org/ebooks/384
+
+Cranford — Elizabeth Cleghorn Gaskell
+https://www.gutenberg.org/ebooks/394
+
+Cast Upon the Breakers — Horatio Alger
+https://www.gutenberg.org/ebooks/399
+
+Ballads — Robert Louis Stevenson
+https://www.gutenberg.org/ebooks/413
+
+The Dawn of a To-morrow — Frances Hodgson Burnett
+https://www.gutenberg.org/ebooks/460
+
+The Errand Boy — Horatio Alger
+https://www.gutenberg.org/ebooks/462
+
+The Woodlanders — Thomas Hardy
+https://www.gutenberg.org/ebooks/482
+
+Falk — Joseph Conrad
+https://www.gutenberg.org/ebooks/493
+
+To-morrow — Joseph Conrad
+https://www.gutenberg.org/ebooks/494
+
+Amy Foster — Joseph Conrad
+https://www.gutenberg.org/ebooks/495
+
+Mosses from an Old Manse — Nathaniel Hawthorne
+https://www.gutenberg.org/ebooks/512
+
+The End of the Tether — Joseph Conrad
+https://www.gutenberg.org/ebooks/527
+
+Joe the Hotel Boy — Horatio Alger
+https://www.gutenberg.org/ebooks/528
+
+Driven from Home — Horatio Alger
+https://www.gutenberg.org/ebooks/530
+
+Anne’s House of Dreams — L. M. Montgomery
+https://www.gutenberg.org/ebooks/544
+
+Silas Marner — George Eliot
+https://www.gutenberg.org/ebooks/550
+
+The Mystery of Edwin Drood — Charles Dickens
+https://www.gutenberg.org/ebooks/564
+
+The Pickwick Papers — Charles Dickens
+https://www.gutenberg.org/ebooks/580
+
+The Woman in White — Wilkie Collins
+https://www.gutenberg.org/ebooks/583
+
+Master Humphrey’s Clock — Charles Dickens
+https://www.gutenberg.org/ebooks/588
+
+Vanity Fair — William Makepeace Thackeray
+https://www.gutenberg.org/ebooks/599
+
+Notes from the Underground — Fyodor Dostoyevsky
+https://www.gutenberg.org/ebooks/600
+
+Idylls of the King — Alfred Tennyson Tennyson
+https://www.gutenberg.org/ebooks/610
+
+Paul the Peddler — Horatio Alger
+https://www.gutenberg.org/ebooks/659
+
+The Battle of Life — Charles Dickens
+https://www.gutenberg.org/ebooks/676
+
+A Child’s History of England — Charles Dickens
+https://www.gutenberg.org/ebooks/699
+
+The Old Curiosity Shop — Charles Dickens
+https://www.gutenberg.org/ebooks/700
+
+Almayer’s Folly — Joseph Conrad
+https://www.gutenberg.org/ebooks/720
+
+The Autocrat of the Breakfast-Table — Oliver Wendell Holmes
+https://www.gutenberg.org/ebooks/751
+
+Agnes Grey — Anne Brontë
+https://www.gutenberg.org/ebooks/767
+
+Lord Arthur Savile’s Crime — Oscar Wilde
+https://www.gutenberg.org/ebooks/773
+
+The Man Who Would Be King — Oscar Wilde
+https://www.gutenberg.org/ebooks/790
+
+The Idle Thoughts of an Idle Fellow — Jerome K. Jerome
+https://www.gutenberg.org/ebooks/849

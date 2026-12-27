@@ -1,3 +1,4 @@
+import {libraryObstacles} from './library';
 import { buttons, hitControl } from './demos';
 import { makeLandmarks } from './landmarks';
 import { createClimate } from './climate';
@@ -93,6 +94,7 @@ function World({ game }) {
       if (gone) return;
       const structures = keep(makeStructures(scene, materials, grounds.field));
       const landmarks = makeLandmarks(scene, materials, grounds, structures);
+      keep(landmarks.hall);
       const ducks = keep(createDucks(scene));
       const updateLights = linePaths(scene, structures, trees.colliders);
       await yieldToBrowser();
@@ -110,6 +112,8 @@ function World({ game }) {
         pointer.set((2 * (x - bounds.left)) / bounds.width - 1, 1 - (2 * (y - bounds.top)) / bounds.height);
         ray.setFromCamera(pointer, camera);
         ray.far = 11;
+        const selection=landmarks.hall.pick(ray,game.s);
+        if(selection)return selection;
         if (game.s.demo) {
           const screen = structures.displays.find((entry) => entry.p === game.s.focus)?.screen;
           const contact = screen && ray.intersectObject(screen, false)[0];
@@ -122,7 +126,7 @@ function World({ game }) {
         return '';
       };
 
-      const collision = createCollision([...trees.colliders, ...structures.colliders]);
+      const collision = createCollision([...trees.colliders, ...structures.colliders,...libraryObstacles()]);
       game.clear = collision.clear;
       const [, leafMap] = await Promise.all([textures, flowers.ready]);
       if (gone) return;
@@ -224,6 +228,9 @@ function World({ game }) {
         focus: 0,
         walk: 0,
         framesTotal: 0,
+        deskTime: 0,
+        pressure: 0,
+        constrained: false,
         compact,
       };
     }
@@ -254,6 +261,15 @@ function World({ game }) {
   useFrame((state, delta) => {
     const w = world.current;
     if (!w || document.hidden) return;
+    // Once the camera has settled at the desk, leave frame budget for the
+    // native-resolution paper curl. Only the distant scenery runs at 30 Hz.
+    // Carry time forward so weather, wildlife and ambient sounds stay in sync.
+    if (game.s.reading && w.drop > 0.388 && w.width === state.size.width && w.height === state.size.height) {
+      w.deskTime += delta;
+      if (w.deskTime < 1 / 30 - 0.001) return;
+      delta = w.deskTime;
+    }
+    w.deskTime = 0;
     if (w.width !== state.size.width || w.height !== state.size.height) {
       w.width = state.size.width;
       w.height = state.size.height;
@@ -265,6 +281,7 @@ function World({ game }) {
       );
       w.travelScale = null;
       w.frames = w.elapsed = w.fastWindows = 0;
+      w.constrained = false;
       game.resolution = w.dpr;
       setDpr(game.resolution);
     }
@@ -292,9 +309,9 @@ function World({ game }) {
     w.walk += s.speed * dt * 4.8;
     // Settle to the cushion at eye height. A map jump resets the offset
     // immediately so the view never sweeps through a wall or a railing.
-    const seatDrop = s.seated ? 0.8 - s.seated.seatHeight : 0;
+    const seatDrop = s.reading?.seat ? .392:s.seated ? 0.8 - s.seated.seatHeight : 0;
     const inAisle = w.lastSeat && Math.hypot(s.x - w.lastSeat.center.x, s.z - w.lastSeat.center.z) < 2;
-    w.drop = game.reduced || !(s.seated || inAisle) ? seatDrop : damp(w.drop || 0, seatDrop, 8, dt);
+    w.drop = game.reduced || !(s.reading||s.seated || inAisle) ? seatDrop : damp(w.drop || 0, seatDrop, 8, dt);
     if (s.seated || !inAisle || w.drop < 0.001) w.lastSeat = s.seated;
     const y = s.flight
       ? launchField.base + 1.83 + s.flight.altitude
@@ -352,12 +369,18 @@ function World({ game }) {
     const changing = w.climate.update(game.choice, tick, game.reduced, game.onSky);
     w.climate.follow(s, tick, game.reduced);
     w.hills(camera);
-    w.trees.update(s.time, s, camera, w.climate.seasons.w);
-    w.flowers.update(s.time, s, camera, w.climate.seasons.w);
-    w.meadow.update(s.time, camera);
+    // On a slow GPU, blend toward the lighter distant meshes while in
+    // motion. Keep close-ups intact and restore detail when stopping.
+    const travelling = Math.abs(s.speed) > 0.1 || Math.abs(s.steer) > 0.05 || s.dragging;
+    const target = w.constrained && travelling && !s.focus && !s.reading ? 1 : 0;
+    w.pressure = damp(w.pressure, target, target ? 3 : 1.8, tick);
+    w.trees.update(s.time, s, camera, w.climate.seasons.w, w.pressure);
+    w.flowers.update(s.time, s, camera, w.climate.seasons.w, w.pressure);
+    w.meadow.update(s.time, camera, w.pressure);
     w.craft.update(s.time, s, camera, compression, deflection);
     w.structures.update(s);
     w.landmarks.update(s, game.reduced);
+    w.landmarks.hall.update(s,camera,tick,game.reduced,w.grounds.dusk.value);
     w.updateLights(s, camera);
     w.lighting.update(game.night, game.reduced, tick, changing, s.flight?.altitude || 0);
     w.grounds.update(s.time, s, w.dim, camera, w.craft.impacts);
@@ -368,9 +391,9 @@ function World({ game }) {
     // Take ownership of the frame so the GPU never renders incomplete geometry.
     gl.render(scene, camera);
     if (++w.framesTotal === 2) game.ready();
-    if (s.time - w.report > 0.105 && game.active) {
+    if (s.time - w.report > 0.105 && game.active && !s.reading) {
       const hud = instrument(s);
-      if (game.names && !s.focus && !hud.near)
+      if (game.names && !s.focus && !hud.near && !hud.library)
         hud.plant = closestLabel(w.trees, w.flowers, s, camera, w.vec, w.label);
       w.label = hud.plant;
       game.report(hud);
@@ -437,22 +460,28 @@ function World({ game }) {
       setDpr(game.resolution);
       w.frames = w.elapsed = 0;
     }
-    if (w.framesTotal < 7 || delta > 0.25 || (!game.active && !game.intro)) return;
+    if (s.reading || w.framesTotal < 7 || delta > 0.25 || (!game.active && !game.intro)) return;
     w.elapsed += delta;
     w.frames++;
     if (w.elapsed > 1.15) {
       const fps = w.frames / w.elapsed;
-      // Buffer reallocations can interrupt a turn. Recover resolution at rest.
-      const travelling = Math.abs(s.speed) > 0.1 || Math.abs(s.steer) > 0.05 || s.dragging;
       // React quickly to a heavy scene but wait for sustained headroom
       // before reallocating larger buffers. Don't change the planting radii.
       w.fastWindows = fps > 57 ? (w.fastWindows || 0) + 1 : 0;
       // Let a small or integrated GPU spend more of its frame on motion
       // when necessary, while keeping the map, controls and reading view sharp.
       const floor = w.dpr * (w.compact ? 0.7 : 0.66);
-      if (fps < 49 && state.viewport.dpr > floor + 0.01) {
+      if (fps < 42 && state.viewport.dpr <= floor + 0.01) w.constrained = true;
+      if (w.fastWindows >= 3) w.constrained = false;
+      // A small last step is reserved for sustained sub-32 fps motion.
+      // Cap it at the original floor on small touch screens.
+      const limit = travelling && w.constrained && !w.compact && fps < 32 ? w.dpr * 0.59 : floor;
+      if (!travelling && state.viewport.dpr < floor - 0.01) {
+        game.resolution = floor;
+        setDpr(game.resolution);
+      } else if (fps < 49 && state.viewport.dpr > limit + 0.01) {
         w.dim = true;
-        game.resolution = Math.max(floor, state.viewport.dpr * clamp(Math.sqrt(fps / 55), 0.77, 0.93));
+        game.resolution = Math.max(limit, state.viewport.dpr * clamp(Math.sqrt(fps / 55), 0.77, 0.93));
         setDpr(game.resolution);
       } else if (!travelling && w.fastWindows >= 3 && state.viewport.dpr < w.dpr) {
         game.resolution = Math.min(w.dpr, state.viewport.dpr * 1.08);

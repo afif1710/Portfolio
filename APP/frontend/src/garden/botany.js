@@ -1429,7 +1429,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     return { model, middle, w, h, center, range: fullRange, middleRange, radius, top: max.y };
   });
   const reach = compact ? 69 : 92;
-  function write(p, distance, winter) {
+  function write(p, distance, winter, pressure) {
     const { x, y, z, red, green, blue, lod } = p;
     let { id, cos, sin, sy } = p;
     if (distance > reach * lod || (id >= 55 && distance > 24)) return;
@@ -1449,7 +1449,12 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
       sy *= size;
     }
     const { model, middle, w, h, center, range, middleRange } = species[id];
-    p.level = detailLevel(p.level, distance, range * lod, middleRange * lod, 0.32);
+    // Keep every stem, including its cultivar, hue and wind phase. Only
+    // change the mesh for distant land plants as the camera passes by.
+    const cost = floating(id) || id >= 55 ? 0 : pressure;
+    const near = range - Math.max(0, range - 2.45) * cost * 0.52;
+    const far = Math.max(near, middleRange - Math.max(0, middleRange - 2.9) * cost * 0.47);
+    p.level = detailLevel(p.level, distance, near * lod, far * lod, 0.32);
     const chosen = p.level === 0 ? model : p.level === 1 || id >= 55 ? middle || model : null;
     tint.setRGB(red, green, blue);
     if (chosen && chosen.count < chosen.instanceMatrix.count) {
@@ -1465,7 +1470,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
     borders.setMatrixAt(i, matrix);
     borders.setColorAt(i, tint);
   }
-  function paint(bins, x, z, yaw, slope = 0, camera, winter) {
+  function paint(bins, x, z, yaw, slope = 0, camera, winter, pressure = 0) {
     // Skip clumps below the lower screen edge, especially when the
     // rider is looking straight ahead over a low border. Include the
     // camera movement until the next batch, and the full wind envelope.
@@ -1525,7 +1530,7 @@ function makeBatches(T, group, meshes, detailMap, distanceMap, shrubMap, clock, 
               const lean = (roll + 0.052) * (vertical + Math.abs(tilt) * d);
               if (lateral > halfWidth * (projected + turn) + sideScale * margin + lean) continue;
             }
-            write(plant, d, winter);
+            write(plant, d, winter, pressure);
           }
         }
     }
@@ -1603,7 +1608,9 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
     lastPitch = Infinity,
     lastEye = Infinity;
   let dormancy = 0;
-  function update(time, player, camera, winter = 0) {
+  let priorBudget = 0;
+  function update(time, player, camera, winter = 0, pressure = 0) {
+    const budget = Math.round(pressure * 4);
     const rest = Math.round(winter * 24) / 24;
     if (rest !== dormancy) {
       lastEye = Infinity;
@@ -1624,6 +1631,7 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
     const pitch = camera?.rotation.x ?? 0,
       eye = camera?.position.y ?? 0;
     if (
+      priorBudget === budget &&
       (x - px) ** 2 + (z - pz) ** 2 < 0.23 &&
       Math.abs(yaw - angle) < 0.135 &&
       Math.abs(lastPitch - pitch) < 0.09 &&
@@ -1637,7 +1645,8 @@ export function createBotany(THREE, scene, layout, trunks = [], lanterns = []) {
     lastPitch = pitch;
     lastEye = eye;
     lastSlope = slope;
-    batches?.paint(bins, x, z, yaw, slope, camera, dormancy);
+    priorBudget = budget;
+    batches?.paint(bins, x, z, yaw, slope, camera, dormancy, budget / 4);
   }
   // Keep the real stem and cultivar for pollinators. Only take the tallest
   // bloom in each small patch so insects can land clear of neighbouring petals.

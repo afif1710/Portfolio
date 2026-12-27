@@ -1184,7 +1184,9 @@ export function createTrees(T, scene, layout, compact, loader) {
     lastSlope = 0;
   let previousWinter = 0;
   const pending = Array.from(winterModels.values());
-  function update(time, player, camera, winter = 0) {
+  let priorBudget = 0;
+  function update(time, player, camera, winter = 0, pressure = 0) {
+    const budget = Math.round(pressure * 4);
     const stage = Math.round(winter * 24);
     if (winter > 0 && pending.length) pending.pop().prepare();
     if (previousWinter !== stage) {
@@ -1199,12 +1201,14 @@ export function createTrees(T, scene, layout, compact, loader) {
     const slope = viewSlope(camera),
       altitude = Math.max(0, (camera?.position.y || 0) - 14);
     if (
+      budget === priorBudget &&
       (x - lastX) ** 2 + (z - lastZ) ** 2 < 1 &&
       Math.abs(heading - lastHeading) < 0.12 &&
       Math.abs(lastHeight - altitude) < 2 &&
       Math.abs(lastSlope - slope) < 0.06
     )
       return;
+    priorBudget = budget;
     lastX = x;
     lastZ = z;
     lastHeading = heading;
@@ -1224,8 +1228,8 @@ export function createTrees(T, scene, layout, compact, loader) {
         along = vx * dx + vz * dz;
       if (along < dist * slope - tree.radius * 1.45 - 2.1) continue;
       // Select the trunk and crown together, including in pond reflections.
-      const near = (compact ? 15 : 18) + shift * 2;
-      const far = (compact ? 45 : 53) + shift * 6;
+      const near = (compact ? 15 : 18) + shift * 2 - budget * 0.72;
+      const far = (compact ? 45 : 53) + shift * 6 - budget * 1.75;
       tree.level = detailLevel(tree.level, dist, near, far, 1.6);
       tree.distance = dist;
       bands[Math.floor(dist / 8)].push(tree);

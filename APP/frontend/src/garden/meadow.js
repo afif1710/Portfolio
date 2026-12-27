@@ -121,20 +121,23 @@ export function createMeadow(scene, field, compact) {
     clock = { value: 0 },
     sample = groundSampler(field);
   const reach = compact ? 8 : 10;
+  const fineReach = { value: reach };
+  let lastReach = reach;
   const outer = reach * 2.2;
   const grass = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   grass.onBeforeCompile = (shader) => {
     shader.uniforms.gustTime = clock;
+    shader.uniforms.fineReach = fineReach;
     shader.vertexShader =
       contactGLSL +
-      'uniform float gustTime;\n' +
+      'uniform float gustTime, fineReach;\n' +
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `
       vec2 root=instanceMatrix[3].xz;
       // Broad clumps stay visible long after the fine blades fade.
       float spread=length(instanceMatrix[0].xz);
-      float reach=mix(${reach.toFixed(1)},${outer.toFixed(1)},smoothstep(1.52,1.91,spread));
+      float reach=mix(fineReach,${outer.toFixed(1)},smoothstep(1.52,1.91,spread));
       float f=1.-smoothstep(reach*.28,reach,distance(root,cameraPosition.xz));
       float phase=dot(root,vec2(.48,.27))-gustTime*1.28;
       float gust=sin(phase)+.38*sin(phase*2.43+root.y*2.8);
@@ -248,8 +251,11 @@ export function createMeadow(scene, field, compact) {
     setLeafMap(map) {
       leaves.material.map = map;
     },
-    update(time, camera) {
+    update(time, camera, pressure = 0) {
       clock.value = time;
+      // The tall, broad tufts retain their full range. For fine blades,
+      // move the fade continuously and prune only beyond its outer edge.
+      fineReach.value = reach * (1 - 0.25 * pressure);
       const { x, y, z } = camera.position,
         yaw = -camera.rotation.y,
         slope = viewSlope(camera);
@@ -263,6 +269,7 @@ export function createMeadow(scene, field, compact) {
       const down =
         (camera.fov * Math.PI) / 360 - camera.rotation.x + Math.abs(camera.rotation.z) * camera.aspect;
       if (
+        Math.abs(fineReach.value - lastReach) < 0.36 &&
         Math.hypot(x - lastX, z - lastZ) < 0.7 &&
         Math.abs(lastYaw - yaw) < 0.16 &&
         Math.abs(y - lastEye) < 0.18 &&
@@ -270,6 +277,8 @@ export function createMeadow(scene, field, compact) {
         Math.abs(slope - priorSlope) < 0.085
       )
         return;
+      lastReach = fineReach.value;
+      const fineLimit = Math.min(reach + 0.93, lastReach + 1.12);
       lastX = x;
       lastZ = z;
       lastYaw = yaw;
@@ -305,7 +314,7 @@ export function createMeadow(scene, field, compact) {
               r = Math.sqrt(ax * ax + az * az),
               forward = ax * dx + az * dz;
             if (
-              r > (p.wide ? outer : reach) + 0.93 ||
+              r > (p.wide ? outer + 0.93 : p.fallen ? reach + 0.93 : fineLimit) ||
               forward < r * slope - 1.12 ||
               patch.count >= patch.instanceMatrix.count
             )

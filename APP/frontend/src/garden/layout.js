@@ -251,7 +251,8 @@ export const chimes = clearing(
   6,
   'Walk or cycle over the brass leaves',
 );
-export const trails = [falls, launchField, court, chimes];
+export const library = clearing('library','Garden library',1,31,23,20.8,15.1,'Walk down the aisle and choose a book');
+export const trails = [library,falls, launchField, court, chimes];
 export const stones = Array.from({ length: 9 }, (_, i) => {
   const z = 4.55 - i * 1.13,
     x = Math.sin(i * 0.84) * 0.19;
@@ -309,6 +310,11 @@ export const patioRise = 0.14;
 // Ease up the small lip of the brick apron on foot and on a bicycle.
 export function walkingHeight(x, z) {
   const y = height(x, z);
+  if (Math.abs(x-library.center.x)<15 && Math.abs(z-library.center.z)<15){
+    const q=library.local(x,z);
+    const rise = Math.min(8.4-Math.abs(q.x),12.3-Math.abs(q.z));
+    if(rise>0)return y+.18*smooth(clamp(rise/1.25,0,1));
+  }
   if (Math.abs(x - falls.center.x) < 11 && Math.abs(z - falls.center.z) < 11) {
     const q = falls.local(x, z);
     if (Math.abs(q.x) < 1.28 && Math.abs(q.z) < 9) return y + deckLevel(q.z);
@@ -386,7 +392,8 @@ function pathDistance(x, z, edge = false) {
   let best = Infinity;
   for (const { a, dx, dz, den, half } of near || segments) {
     const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / den, 0, 1);
-    best = Math.min(best, Math.hypot(x - a.x - t * dx, z - a.z - t * dz) - (edge ? half : 0));
+    const sx = x - a.x - t * dx, sz = z - a.z - t * dz;
+    best = Math.min(best, Math.sqrt(sx * sx + sz * sz) - (edge ? half : 0));
   }
   if (!edge && near && best > 12) {
     // Outside the nearby cells, the exact value is only needed for route snaps.
@@ -395,11 +402,22 @@ function pathDistance(x, z, edge = false) {
   return best;
 }
 function isClear(x, z, margin = 0) {
-  return (
-    shoreDistance(x, z) > 0.55 + margin &&
-    pathDistance(x, z, true) > margin &&
-    !blocks.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + margin) ** 2)
-  );
+  if (shoreDistance(x, z) <= 0.55 + margin) return false;
+  // Meadow patches test thousands of roots as the rider moves. Only a
+  // yes/no answer is needed, so stop at the first intersecting segment.
+  const near = grid.get(cellKey(x, z));
+  if (near) {
+    for (const { a, dx, dz, den, half } of near) {
+      const ax = x - a.x, az = z - a.z;
+      const t = clamp((ax * dx + az * dz) / den, 0, 1);
+      const r = half + margin;
+      if (r >= 0 && (ax - t * dx) ** 2 + (az - t * dz) ** 2 <= r * r) return false;
+    }
+  }
+  for (const p of blocks) {
+    if ((x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + margin) ** 2) return false;
+  }
+  return true;
 }
 const beds = [],
   groves = [];
@@ -481,9 +499,8 @@ function closest(p) {
   }
   return index;
 }
-export function route(start, stop) {
-  const src = closest(start),
-    end = closest(stop.anchor || stop);
+function predecessors(start, end) {
+  const src = closest(start);
   const cost = new Array(nodes.length).fill(Infinity),
     prev = [];
   cost[src] = 0;
@@ -501,7 +518,22 @@ export function route(start, stop) {
       queue.add(k);
     }
   }
+  return prev;
+}
+function pathTo(stop, end, prev) {
   const line = [stop];
   for (let i = end; i !== undefined; i = prev[i]) line.push(nodes[i]);
   return line.reverse();
+}
+
+export function route(start, stop) {
+  const end = closest(stop.anchor || stop);
+  return pathTo(stop, end, predecessors(start, end));
+}
+
+// The directory needs every distance from the same origin. Visit each path
+// node once, then reuse the predecessor tree for every destination.
+export function routesFrom(start) {
+  const prev = predecessors(start);
+  return (stop) => pathTo(stop, closest(stop.anchor || stop), prev);
 }

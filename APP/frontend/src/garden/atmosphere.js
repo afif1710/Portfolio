@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { height, gazebos, layout, TAU } from './layout';
+import { library,height, gazebos, layout, TAU } from './layout';
 import { weatherUniforms } from './climate';
 
 // Wrap a fixed field around the viewer in world coordinates. A turn of
@@ -12,13 +12,16 @@ function shower(scene, climate, dusk, compact, lampMap) {
   geometry.setAttribute('position', sheet.attributes.position);
   geometry.instanceCount = count;
   const shelter = { value: new T.Vector4() };
+  const roofFrame={value:new T.Vector4(library.center.x,library.center.z,Math.cos(library.yaw),Math.sin(library.yaw))};
+  const roofHeight={value:library.base+4.65};
   const material = new T.ShaderMaterial({
-    uniforms: { ...climate.uniforms, dusk, shelter, lampMap },
+    uniforms: { ...climate.uniforms, dusk, shelter, lampMap,roofFrame,roofHeight },
     transparent: true,
     depthWrite: false,
     vertexShader: `
       ${weatherUniforms}
-      uniform vec4 shelter;
+      uniform vec4 shelter,roofFrame;
+      uniform float roofHeight;
       uniform sampler2D lampMap;
       uniform float dusk;
       varying float fade,lit;
@@ -44,6 +47,9 @@ function shower(scene, climate, dusk, compact, lampMap) {
         float d=length(rel);
         fade=smoothstep(.78,2.6,d)*(1.-smoothstep(7.,12.8,d))*(1.-smoothstep(5.9,7.5,abs(rel.y)));
         if(world.y<shelter.y+3.6 && distance(world.xz,shelter.xz)<shelter.w)fade=0.;
+        vec2 local=world.xz-roofFrame.xy;
+        vec2 room=abs(vec2(dot(local,roofFrame.zw),dot(local,vec2(-roofFrame.w,roofFrame.z))));
+        if(room.x<8.52 && room.y<11.94 && world.y<roofHeight+(8.52-room.x)*.28)fade=0.;
         if(world.y<0.)fade=0.;
         lit=0.;
         if(dusk>0.||skyState.x>0.){

@@ -1,3 +1,4 @@
+import {makeLibrary} from './libraryHall';
 import * as T from 'three';
 import {
   falls,
@@ -630,9 +631,11 @@ export function makeLandmarks(scene, materials, grounds, structures) {
     finish();
   }
   balloon();
+ const hall=makeLibrary(scene,{place,parts,approach,blockShape:cube,round,orb,matte,alloy,lamp,maps,structures,leaflet});
   let previous = 0,
     opening = 0;
   return {
+    hall,
     update(s, reduced) {
       const dt = clamp(s.time - previous, 0, 0.1);
       previous = s.time;

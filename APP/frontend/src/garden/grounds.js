@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, height, layout, shoreDistance } from './layout';
 import { rippleSlopes, waterShader } from './pond';
 import { viewSlope, upload } from './foliage';
@@ -151,7 +152,7 @@ export function surfaceMaterials(loader) {
   };
 }
 
-function ground(scene, mat) {
+function ground(scene, mat, paths) {
   // Dense cells around the waterline keep the mesh and the physics surface in sync.
   const t = new T.PlaneGeometry(1, 1, 246, 208);
   const c = [],
@@ -237,19 +238,20 @@ function ground(scene, mat) {
   }
   for (const [type, geos] of Object.entries(strips)) {
     mat[type].side = T.DoubleSide;
-    for (const geo of geos) {
-      const mesh = new T.Mesh(geo, mat[type]);
-      mesh.renderOrder = -1;
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-    }
+    // A ring wraps around the viewer, so its original bounding sphere
+    // always intersects the camera. Batch by finish, then cull short runs.
+    const mesh = new T.Mesh(mergeGeometries(geos), mat[type]);
+    mesh.renderOrder = -1;
+    mesh.receiveShadow = true;
+    paths.push(mesh);
+    scene.add(mesh);
   }
   return field;
 }
 
 // Keep the vertex grid unchanged, but submit only its visible blocks. One
 // index buffer and a generous margin cover both the eye and its reflection.
-function visibleGround(field) {
+function visibleGround(field, paths, water) {
   const geo = field.geometry,
     position = geo.attributes.position;
   const { widthSegments: cols, heightSegments: rows } = geo.parameters;
@@ -299,7 +301,11 @@ function visibleGround(field) {
         indices: packed.subarray(first, offset),
       });
     }
-  index.setUsage(T.DynamicDrawUsage);
+  const sets = [sectorBatch(field, blocks)];
+  for (const path of paths) sets.push(sectorBatch(path, sections(path.geometry, 8 * 6 * 16)));
+  // A row of water vertices runs along local X. Split it evenly so that
+  // no section wraps to the opposite bank. The pond lies in the X/-Y plane.
+  sets.push(sectorBatch(water, sections(water.geometry, 16 * 6, true)));
   let x = Infinity,
     z = Infinity,
     yaw = 0,
@@ -319,17 +325,55 @@ function visibleGround(field) {
     const nx = Math.sin(yaw),
       nz = -Math.cos(yaw);
     const sine = Math.sqrt(Math.max(0, 1 - slope * slope));
-    let count = 0;
+    for (const update of sets) update(x, z, nx, nz, sine, slope);
+  };
+}
+
+function sections(geometry, stride, pond = false) {
+  const source = geometry.index.array.slice();
+  const p = geometry.attributes.position;
+  const blocks = [];
+  for (let i = 0; i < source.length; i += stride) {
+    const indices = source.subarray(i, i + stride);
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (const vertex of indices) {
+      const x = p.getX(vertex), z = pond ? -p.getY(vertex) : p.getZ(vertex);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, z);
+      bottom = Math.max(bottom, z);
+    }
+    blocks.push({
+      x: (left + right) / 2, z: (top + bottom) / 2,
+      margin: Math.hypot(right - left, bottom - top) * 0.5 + 4,
+      indices,
+    });
+  }
+  return blocks;
+}
+
+function sectorBatch(mesh, blocks) {
+  const geo = mesh.geometry;
+  const index = geo.index.setUsage(T.DynamicDrawUsage);
+  return (x, z, nx, nz, sine, slope) => {
+    let dirty = false;
     for (const block of blocks) {
-      const dx = block.x - x,
-        dz = block.z - z;
+      const dx = block.x - x, dz = block.z - z;
       const forward = dx * nx + dz * nz;
       const lateral = Math.abs(dx * nz - dz * nx);
-      if (forward * sine + block.margin < slope * lateral) continue;
+      const visible = forward * sine + block.margin >= slope * lateral;
+      if (block.visible !== visible) dirty = true;
+      block.visible = visible;
+    }
+    if (!dirty) return;
+    let count = 0;
+    for (const block of blocks) {
+      if (!block.visible) continue;
       index.array.set(block.indices, count);
       count += block.indices.length;
     }
     geo.setDrawRange(0, count);
+    if (!count) return;
     index.clearUpdateRanges();
     index.addUpdateRange(0, count);
     index.needsUpdate = true;
@@ -431,8 +475,8 @@ function shoreStones(scene, material) {
 }
 
 export function makeGrounds(scene, mat, gl, climate) {
-  const field = ground(scene, mat);
-  const cull = visibleGround(field);
+  const paths = [];
+  const field = ground(scene, mat, paths);
   const updateStones = shoreStones(scene, mat.rock);
   const sky = mat.maps.daylight;
   sky.mapping = T.EquirectangularReflectionMapping;
@@ -513,6 +557,7 @@ export function makeGrounds(scene, mat, gl, climate) {
     moveCamera = false;
   };
   scene.add(water);
+  const cull = visibleGround(field, paths, water);
   const bow = { value: new T.Vector3() };
   return {
     field,
@@ -567,7 +612,7 @@ export function makeGrounds(scene, mat, gl, climate) {
         0.51,
         z - 1.61 * Math.cos(yaw) + 0.126 * Math.sin(yaw),
       );
-      water.visible = bank < 145;
+      water.visible = bank < 145 && surface.drawRange.count > 0;
       const turn = Math.abs(camera.rotation.y - previousLook) + Math.abs(camera.rotation.x - previousPitch);
       const viewMotion = (camera.position.x - lastX) ** 2 + (camera.position.z - lastZ) ** 2;
       if (
